@@ -27,7 +27,6 @@ from app.news import aiplan, hosts
 from app.news.ai import (
     AiError,
     AiGateway,
-    AiUnavailable,
     BudgetExceeded,
     Paused,
     QuotaExceeded,
@@ -41,6 +40,46 @@ from app.util.timeutil import iso, parse_iso
 
 log = logging.getLogger(__name__)
 
+
+def error_info(result_json: Any) -> tuple[str, int]:
+    """Fehlercode und Versuchszahl einer fehlgeschlagenen Analyse (``news_analysis.result_json``)."""
+    try:
+        d = json.loads(result_json or "{}")
+    except (TypeError, ValueError):
+        return "", 1
+    if not isinstance(d, dict):
+        return "", 1
+    try:
+        n = max(1, int(d.get("attempts") or 1))
+    except (TypeError, ValueError):
+        n = 1
+    return str(d.get("error") or ""), n
+
+
+def retry_due(analyzed_at: Any, result_json: Any, now: datetime, *, ordered: bool) -> bool:
+    """Darf eine fehlgeschlagene Analyse jetzt erneut laufen? Vorübergehende Störung: bis zu
+    :data:`TRANSIENT_ATTEMPTS` Versuche im Abstand :data:`TRANSIENT_RETRY`. Sonst nur automatisch ausgewählte Meldungen
+    nach :data:`RETRY_AFTER_ERROR` – ein Knopf-Auftrag (``ordered``) wartet auf den nächsten Knopfdruck."""
+    at = parse_iso(str(analyzed_at or ""))
+    if at is None:
+        return True
+    code, n = error_info(result_json)
+    if code == "unavailable" and n < TRANSIENT_ATTEMPTS:
+        return now - at >= TRANSIENT_RETRY
+    return not ordered and now - at >= RETRY_AFTER_ERROR
+
+
+def order_finished(asked_at: Any, analyzed_at: Any, result_json: Any, summary: Any) -> bool:
+    """Ist ein Knopf-Auftrag erledigt? Ja, sobald nach dem Knopfdruck eine Analyse gespeichert wurde – erfolgreich
+    oder endgültig fehlgeschlagen (vorübergehende Störungen mit freien Versuchen zählen noch als offen)."""
+    asked, at = parse_iso(str(asked_at or "")), parse_iso(str(analyzed_at or ""))
+    if asked is None or at is None or at < asked:
+        return False
+    if summary:
+        return True
+    code, n = error_info(result_json)
+    return not (code == "unavailable" and n < TRANSIENT_ATTEMPTS)
+
 PROMPT_VERSION = 2  # 2: ausführlichere Zusammenfassung und dreiteilige Einordnung
 SCHEMA_VERSION = 1
 BATCH = 6  # Artikel je Anfrage (weniger Anfragen = schonender für Minuten-/Tageskontingente)
@@ -49,6 +88,13 @@ MAX_SECONDS = 480  # Laufzeit-Obergrenze je Job-Lauf (der nächste Lauf macht we
 PER_ROUND = BATCH * 6
 TEXT_LIMIT = 3200  # Zeichen je Artikel in der Anfrage (Anfang des Artikels enthält die Kernaussagen)
 RETRY_AFTER_ERROR = timedelta(hours=12)
+# 0.122.3: Ein Knopf-Auftrag („Zusammenfassen“, „Kernaussagen erstellen“) ist nach einem Versuch erledigt – auch wenn er
+# fehlschlug (dann zeigt die Karte „fehlgeschlagen“ und der Knopf startet neu). Nur vorübergehende Störungen
+# (Zeitüberschreitung, Serverfehler) werden wiederholt: höchstens TRANSIENT_ATTEMPTS Versuche, Abstand TRANSIENT_RETRY.
+# Vorher blieb der Auftrag für immer offen: fehlgeschlagene Analysen liefen alle 12 h, Störungen bei jedem Lauf erneut –
+# Tage nach dem Knopfdruck und auch bei „Nur per Knopf“.
+TRANSIENT_RETRY = timedelta(minutes=20)
+TRANSIENT_ATTEMPTS = 3
 KNOPF_TEXT_WAIT = timedelta(minutes=3)  # per Knopf angefordert: so lange höchstens auf den Artikeltext warten
 WAIT_MIN = 60  # so lange (ab Import) wartet die Analyse höchstens auf den Artikeltext (news.analysis_wait_min)
 PROTECT_HOURS = 6  # Rückstau-Schutz ab dieser geschätzten Abarbeitungsdauer (Einstellung news.analysis_protect_hours)
@@ -318,7 +364,7 @@ class AnalysisService:
             """SELECT n.id, n.url, n.title, n.summary, n.source_id, n.source_name, n.published_at, n.relevance,
                       n.dup_count, n.source_weight, n.fetched_at, n.ai_requested_at,
                       c.status AS cstatus, c.final_url, c.content, c.excerpt, c.content_hash, c.word_count,
-                      a.input_hash AS ahash, a.analyzed_at, a.summary AS asummary
+                      a.input_hash AS ahash, a.analyzed_at, a.summary AS asummary, a.result_json AS ajson
                FROM news_item n LEFT JOIN news_content c ON c.item_id=n.id
                     LEFT JOIN news_analysis a ON a.item_id=n.id
                WHERE n.kind='article' AND n.hidden_reason IS NULL
@@ -341,12 +387,16 @@ class AnalysisService:
                     and not hosts.text_unlikely(hosts.host_of(r["final_url"] or r["url"]), paused, teaser)):
                 continue  # Text wird noch erwartet (per Knopf angefordert: höchstens wenige Minuten)
             h = input_hash(r["title"], r["content_hash"], r["summary"] or "")
-            if r["ahash"] == h:
-                if r["asummary"]:
-                    continue
-                at = parse_iso(r["analyzed_at"])
-                if at and now - at < RETRY_AFTER_ERROR:
-                    continue  # fehlgeschlagene Analyse nicht sofort wiederholen
+            # nur per Knopf im Lauf (älter als das Analysefenster): nach einem Versuch erledigt, auch wenn sich der
+            # Text danach noch ändert (0.122.3)
+            order_only = asked is not None and str(r["published_at"] or "") < str(since)
+            if order_only and order_finished(r["ai_requested_at"], r["analyzed_at"], r["ajson"], r["asummary"]):
+                continue
+            tried = asked is not None and order_only and (
+                parse_iso(r["analyzed_at"]) or datetime.min.replace(tzinfo=UTC)) >= asked
+            if (r["ahash"] == h or tried) and (
+                    r["asummary"] or not retry_due(r["analyzed_at"], r["ajson"], now, ordered=order_only)):
+                continue  # fehlgeschlagene Analyse nicht sofort (als Auftrag nicht von selbst) wiederholen
             pub = parse_iso(r["published_at"]) or now
             age_h = max(0.0, (now - pub).total_seconds() / 3600)
             r["hash"] = h
@@ -357,29 +407,38 @@ class AnalysisService:
 
     def video_candidates(self, limit: int) -> list[dict[str, Any]]:
         """Videos mit geladenem Transkript, die (für diesen Stand) noch keine Analyse haben – angeforderte (Knopf,
-        auch ältere als ``news.video_analysis_hours``) zuerst, danach neueste zuerst."""
+        auch ältere als ``news.video_analysis_hours``) zuerst, danach neueste zuerst. Ein Auftrag ist nach einem
+        Versuch erledigt (0.122.3); bei „Nur per Knopf“ kommen ausschließlich offene Aufträge."""
         hours = int(self.ctx.settings.get("news.video_analysis_hours", VIDEO_HOURS))
         skip_sql, skip_args = not_in_clause("n.source_id", ai_off_ids(self.ctx.config.sources_path))
         if aiplan.video_mode(self.ctx) == "manual":  # 0.119: nur per Knopf angeforderte Videos
             skip_sql += " AND 0"
+        since = iso(datetime.now(UTC) - timedelta(hours=hours))
+        auto_sql = "(n.hidden_reason IS NULL AND n.published_at >= ?" + skip_sql + ")"
         rows = self.db.q(
             """SELECT n.id, n.title, n.url, n.channel_name, n.source_name, n.published_at, n.duration_s,
                       n.tr_requested_at, c.content, c.content_hash, c.reason AS creason,
-                      a.input_hash AS ahash, a.analyzed_at, a.summary AS asummary
+                      a.input_hash AS ahash, a.analyzed_at, a.summary AS asummary, a.result_json AS ajson,
+                      CASE WHEN """ + auto_sql + """ THEN 1 ELSE 0 END AS auto_ok
                FROM news_item n JOIN news_content c ON c.item_id=n.id LEFT JOIN news_analysis a ON a.item_id=n.id
-               WHERE n.kind='video' AND (n.tr_requested_at IS NOT NULL OR (n.hidden_reason IS NULL
-                 AND n.published_at >= ?""" + skip_sql + """)) AND c.status='success' AND c.reason LIKE 'transcript:%'
+               WHERE n.kind='video' AND (n.tr_requested_at IS NOT NULL OR """ + auto_sql + """)
+                 AND c.status='success' AND c.reason LIKE 'transcript:%'
                ORDER BY n.tr_requested_at IS NULL, n.tr_requested_at, n.published_at DESC LIMIT 300""",
-            (iso(datetime.now(UTC) - timedelta(hours=hours)), *skip_args))
+            (since, *skip_args, since, *skip_args))
         now = datetime.now(UTC)
         out = []
         for r in rows:
             r = dict(r)
             h = video_hash(r["title"], r["content_hash"])
-            if r["ahash"] == h:
-                at = parse_iso(r["analyzed_at"])
-                if r["asummary"] or (at and now - at < RETRY_AFTER_ERROR):
-                    continue
+            order_only = not r["auto_ok"]
+            if order_only and order_finished(r["tr_requested_at"], r["analyzed_at"], r["ajson"], r["asummary"]):
+                continue
+            asked = parse_iso(r["tr_requested_at"])
+            tried = order_only and asked is not None and (
+                parse_iso(r["analyzed_at"]) or datetime.min.replace(tzinfo=UTC)) >= asked
+            if (r["ahash"] == h or tried) and (
+                    r["asummary"] or not retry_due(r["analyzed_at"], r["ajson"], now, ordered=order_only)):
+                continue
             r["hash"] = h
             out.append(r)
             if len(out) >= limit:
@@ -429,8 +488,7 @@ class AnalysisService:
                 return False
             except AiError as e:
                 res["error"] = e.text
-                if not isinstance(e, AiUnavailable):
-                    self._store_error(r, e.code)
+                self._store_error(r, e.code)  # 0.122.3: auch Störungen – höchstens TRANSIENT_ATTEMPTS Versuche
                 return getattr(e, "scope", "") == "access" or self._video_shares_news_model()
         return False
 
@@ -603,10 +661,9 @@ class AnalysisService:
                     stop = True
                 except AiError as e:
                     res["error"] = e.text
-                    if not isinstance(e, AiUnavailable):  # abgelehnt (Filter, Schlüssel …): nicht sofort wiederholen
-                        for r in chunk:
-                            self._store_error(r, e.code)
-                    stop = True  # vorübergehende Störung: nichts markieren, der nächste Lauf macht weiter
+                    for r in chunk:  # abgelehnt: nicht sofort wiederholen; Störung: höchstens TRANSIENT_ATTEMPTS
+                        self._store_error(r, e.code)
+                    stop = True
                 if stop or time.monotonic() >= deadline:
                     stop = True
                     break
@@ -695,13 +752,16 @@ class AnalysisService:
                   (v["zusammenfassung"][:1000], v["bedeutung"], r["id"]))
 
     def _store_error(self, r: dict[str, Any], code: str, out: Any = None) -> None:
+        prev, n = error_info(r.get("ajson")) if r.get("ahash") == r["hash"] and not r.get("asummary") else ("", 0)
+        attempts = n + 1 if prev == code else 1
         self.db.x(
             """INSERT INTO news_analysis(item_id, input_hash, provider, model, prompt_version, basis, result_json,
                    analyzed_at, trigger) VALUES (?,?,?,?,?,?,?,?,?)
                ON CONFLICT(item_id) DO UPDATE SET input_hash=excluded.input_hash, result_json=excluded.result_json,
                    summary=NULL, analyzed_at=excluded.analyzed_at, trigger=excluded.trigger""",
             (r["id"], r["hash"], getattr(out, "provider", self.ai.provider_name()),
-             getattr(out, "model", self.ai.model()), PROMPT_VERSION, "error", json.dumps({"error": code}),
+             getattr(out, "model", self.ai.model()), PROMPT_VERSION, "error",
+             json.dumps({"error": code, "attempts": attempts}),
              iso(datetime.now(UTC)), r.get("trigger")))
 
     # -- Lesen ---------------------------------------------------------------------------------------------

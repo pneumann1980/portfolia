@@ -1,5 +1,5 @@
 {% for x in items %}{% set n = x.row %}{% set video = n.kind == 'video' %}
-{# Eine Karte für Videos, Artikel und Community: Bild oben (nur wenn vorhanden – kein Platzhalter), darunter Titel, Angaben,
+{# Eine Karte für Videos, Artikel und Community: Bild oben (nur wenn vorhanden; noch nicht geladene bzw. nicht ladbare Bilder zeigen das Platzhalterbild), darunter Titel, Angaben,
    Badges und Text (Artikel 3 Zeilen, Community voll). Videos öffnen über /news/<id> in neuem Tab (markiert gelesen, leitet zu
    YouTube weiter) – kein hx-post am Link (blockiert das Öffnen). #}
 {% set has_tr = video and x.cstatus == 'success' %}{# Video mit Transkript: Leseansicht (Kernaussagen, Transkript) #}
@@ -9,7 +9,7 @@
   {% if video or n.image_url %}
   <a class="vthumb" href="{{ href }}"{% if newtab %} target="_blank" rel="noopener"{% endif %} tabindex="-1" aria-hidden="true">
     {% if video %}
-      {% if n.video_id %}<img src="https://i.ytimg.com/vi/{{ n.video_id }}/hqdefault.jpg" alt="" loading="lazy">{% endif %}
+      {% if n.video_id %}<img src="https://i.ytimg.com/vi/{{ n.video_id }}/hqdefault.jpg" alt="" loading="lazy">{% else %}<img src="/static/img/news-placeholder.svg" alt="" loading="lazy">{% endif %}
       {% if n.is_live %}<span class="vchip live">LIVE</span>{% elif n.duration_s %}<span class="vchip">{{ n.duration_s|duration }}</span>{% endif %}
       {% if n.is_short %}<span class="vchip short">Short</span>{% endif %}
     {% else %}<img src="/img/news/{{ n.id }}" alt="" loading="lazy">{% endif %}

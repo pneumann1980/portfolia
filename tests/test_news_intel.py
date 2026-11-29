@@ -931,10 +931,16 @@ def test_analysis_stops_on_quota_without_marking_errors(ctx):
     gw2 = FakeGateway([A.AiUnavailable("Gemini: Zeitüberschreitung")])
     res2 = AnalysisService(ctx, gw2).run()
     assert res2["error"].startswith("Gemini") and len(gw2.calls) == 1  # Fehler beendet den Lauf, kein Dauerfeuer
-    assert ctx.db.scalar("SELECT COUNT(*) FROM news_analysis") == 0  # vorübergehende Störung markiert nichts
+    # 0.122.3: vorübergehende Störung zählt als Versuch (höchstens 3, Abstand 20 Minuten) – vorher unbegrenzt
+    rows = ctx.db.q("SELECT result_json FROM news_analysis")
+    assert rows and all(json.loads(r["result_json"]) == {"error": "unavailable", "attempts": 1} for r in rows)
+    assert AnalysisService(ctx, FakeGateway(echo_answers)).candidates(50) == []  # nicht sofort erneut
+    ctx.db.x("UPDATE news_analysis SET analyzed_at=?", (iso(NOW - timedelta(minutes=21)),))
     gw3 = FakeGateway([A.AiRejected("Gemini: Anfrage abgelehnt (SAFETY)")])
     AnalysisService(ctx, gw3).run()
-    assert ctx.db.scalar("SELECT COUNT(*) FROM news_analysis WHERE summary IS NULL") > 0  # dauerhaft abgelehnt: Ruhe
+    assert len(gw3.calls) == 1
+    assert {json.loads(r["result_json"])["error"] for r in ctx.db.q("SELECT result_json FROM news_analysis")} \
+        >= {"rejected"}  # dauerhaft abgelehnt: Ruhe
 
 
 def test_analysis_disabled_without_ai(ctx):

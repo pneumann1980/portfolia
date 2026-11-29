@@ -262,8 +262,11 @@ def item_states(ctx: Any, ids: list[int]) -> dict[int, dict[str, Any]]:
     blocked: dict[str, Any] = {}
     ph = ",".join("?" * len(ids))
     out: dict[int, dict[str, Any]] = {}
+    from app.news.analysis import order_finished
+
     for r in ctx.db.q(f"""SELECT n.id, n.source_id, n.ai_requested_at, n.relevance, a.item_id AS aid,
-                                 a.summary AS asum FROM news_item n LEFT JOIN news_analysis a ON a.item_id=n.id
+                                 a.summary AS asum, a.analyzed_at, a.result_json AS ajson
+                          FROM news_item n LEFT JOIN news_analysis a ON a.item_id=n.id
                           WHERE n.id IN ({ph}) AND n.kind='article'""", ids):
         community = r["source_id"] in tg
         task = "community" if community else "news"
@@ -272,8 +275,9 @@ def item_states(ctx: Any, ids: list[int]) -> dict[int, dict[str, Any]]:
             st, extra = "done", {"summary": r["asum"]}
         elif not on or r["source_id"] in off_src or (community and cmode == "off"):
             st = "off"
-        elif r["aid"] and not r["ai_requested_at"]:
-            st = "failed"
+        elif r["aid"] and (not r["ai_requested_at"] or order_finished(r["ai_requested_at"], r["analyzed_at"],
+                                                                      r["ajson"], r["asum"])):
+            st = "failed"  # 0.122.3: auch ein fehlgeschlagener Auftrag – der Knopf startet ihn neu
         elif r["ai_requested_at"]:
             if task not in blocked:
                 blocked[task] = gw.blocked(task)

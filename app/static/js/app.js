@@ -11,6 +11,17 @@
     });
   }
 
+  // --- Vorschaubilder: nicht ladbare Bilder (z. B. YouTube, gesperrter Host) zeigen den Platzhalter statt eines
+  // Fehlersymbols (0.122.3). „error“ steigt nicht auf – daher in der Capture-Phase am Dokument.
+  var PLACEHOLDER = "/static/img/news-placeholder.svg";
+  document.addEventListener("error", function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== "IMG" || img.getAttribute("data-ph")) return;
+    if (!img.closest(".vthumb") && !img.classList.contains("reader-img")) return;
+    img.setAttribute("data-ph", "1");
+    img.src = PLACEHOLDER;
+  }, true);
+
   // --- HTMX: CSRF-Header an alle Anfragen ---------------------------------------------------
   document.addEventListener("htmx:configRequest", function (e) {
     e.detail.headers["X-CSRF-Token"] = csrf;

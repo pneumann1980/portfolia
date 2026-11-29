@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import logging
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -40,6 +41,7 @@ from app.web.app import register_router
 from app.web.deps import get_ctx, render
 
 log = logging.getLogger(__name__)
+PLACEHOLDER = Path(__file__).resolve().parents[1] / "static" / "img" / "news-placeholder.svg"
 PAGE_SIZE = 30
 _services: dict[int, NewsService] = {}
 _enrichers: dict[int, EnrichService] = {}
@@ -1118,7 +1120,8 @@ def make_router() -> APIRouter:
     @router.get("/img/news/{item_id}")
     def news_image(request: Request, item_id: int) -> Response:
         """Nur aus dem Cache (0.118): Ein Seitenaufruf wartet nie auf fremde Bild-Hosts. Fehlt das Bild, lädt der Job
-        ``news_images`` es im Hintergrund nach; beim nächsten Aufruf ist es da (bis dahin 404, nicht gespeichert)."""
+        ``news_images`` es im Hintergrund nach; beim nächsten Aufruf ist es da. Bis dahin (und für nicht ladbare
+        Bilder) kommt ein neutrales Platzhalterbild (0.122.3, nicht zwischengespeichert) statt eines Fehlerbilds."""
         ctx = get_ctx(request)
         row = ctx.db.q1("SELECT image_url FROM news_item WHERE id=?", (item_id,))
         if row is None or not row["image_url"]:
@@ -1131,7 +1134,8 @@ def make_router() -> APIRouter:
         if path is None:
             if ctx.scheduler is not None and not recently_failed(ctx, image_key(url)):
                 ctx.scheduler.trigger("news_images", 2)
-            raise HTTPException(404, headers={"Cache-Control": "no-store"})
+            return FileResponse(PLACEHOLDER, media_type="image/svg+xml",
+                                headers={"Cache-Control": "no-store", "X-Placeholder": "1"})
         return FileResponse(path[0], media_type=path[1], headers={"Cache-Control": "public, max-age=604800"})
 
     return router

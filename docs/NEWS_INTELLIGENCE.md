@@ -530,3 +530,32 @@ Programmstart, letzte Aufrufe je Seite); Netzwerk/Browser-Zeit ist nicht enthalt
 (`ai_error`, Migration 48): Kontingent erschöpft, nicht erreichbar, abgelehnt (Anfrage/Modell/Zugang), sonstiger
 Fehler – mit letztem Fehlertext und Zeitpunkt. Die KI-Karte zeigt „Fehler heute nach Art“. Es werden keine
 Anfrage- oder Artikelinhalte gespeichert, nur die Fehlermeldung des Anbieters (gekürzt).
+
+## 0.122.3: Knopf-Aufträge enden nach einem Versuch, Platzhalterbild
+
+**Problem.** Ein Druck auf „Kernaussagen erstellen“ bzw. „Zusammenfassen“ blieb als Auftrag (`tr_requested_at`,
+`ai_requested_at`) dauerhaft offen. Schlug die Analyse fehl, lief sie von selbst erneut – nach Ablehnung alle 12 h,
+nach Störungen (Zeitüberschreitung, Serverfehler) bei jedem Lauf (mit Pause bis 2 h) – auch Tage später und auch bei
+„Nur per Knopf“. Änderte sich das Transkript, wurde ein erledigter Auftrag erneut ausgewertet. So konnte das
+Video-Modell ohne Knopfdruck Kontingent verbrauchen und pausieren.
+
+**Regel ab 0.122.3.**
+
+| Fall | Verhalten |
+|---|---|
+| Auftrag erfolgreich | erledigt; späterer Transkript-/Textabruf löst keine neue Anfrage aus (außerhalb des automatischen Fensters) |
+| Auftrag abgelehnt/ungültig | erledigt, Karte „fehlgeschlagen“; erneuter Knopfdruck startet neu |
+| vorübergehende Störung | höchstens 3 Versuche im Abstand von 20 Minuten, dann erledigt |
+| Kontingent/Pause | wartet (keine Anfrage), danach ein Versuch |
+| automatisch ausgewählt (Top-News, Lieblingskanäle) | Fehlschlag nach 12 h erneut (wie bisher), Störungen wie oben |
+
+Fehlversuche speichern Code und Versuchszahl (`news_analysis.result_json` `{"error", "attempts"}`).
+
+**Prüfung der Zuordnung.** Tests decken alle sieben Aufgaben ab (Nachrichten, Community, Ereignis-Grenzfälle,
+Tagesbericht, KI-Discovery, Unternehmensanalyse, Video-Kernaussagen) in den Profilen „Ein Modell“, „Kostenbewusst“ und
+„Individuell“ – einschließlich der Zählung je Modell und Aufgabe – und prüfen statisch, dass jeder KI-Aufruf im Code
+seine Aufgabe nennt.
+
+**Platzhalterbild.** Noch nicht geladene oder nicht ladbare Vorschaubilder zeigen ein neutrales Platzhalterbild
+(`/static/img/news-placeholder.svg`) statt eines Fehlersymbols: der Bild-Proxy liefert es statt 404 (`no-store`,
+`X-Placeholder: 1`), im Browser ersetzt ein Fehler-Listener nicht ladbare Bilder (z. B. YouTube).

@@ -46,7 +46,8 @@ def test_page_view_never_downloads_and_prefetch_fills_the_cache(client, monkeypa
     monkeypatch.setattr(IM, "_download", lambda c, url, allow: calls.append(url) or (png(), "image/png"))
     iid = _with_image(ctx)
     r = client.get(f"/img/news/{iid}")
-    assert r.status_code == 404 and r.headers.get("cache-control") == "no-store"
+    assert r.status_code == 200 and r.headers.get("cache-control") == "no-store"  # 0.122.3: Platzhalterbild
+    assert r.headers["content-type"].startswith("image/svg") and r.headers.get("x-placeholder") == "1"
     assert calls == []  # der Seitenaufruf hat nicht geladen
     res = IM.prefetch(ctx)
     assert res["loaded"] == 1 and calls == ["https://img.example.com/a.jpg"]
