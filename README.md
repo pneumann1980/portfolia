@@ -1824,6 +1824,23 @@ im Import und führt sie **geschätzt** fort. Geschätzte Buchungen liegen aussc
   Buchungen außerhalb des Imports einen Hinweis – für die Steuererklärung den Import mit den echten
   Abrechnungen verwenden.
 
+**Sparplan selbst anlegen** (seit 0.123; Steckbrief einer Position „↻ Sparplan“ bzw. ↻ in der Positionsliste):
+für nicht erkannte oder neue Pläne.
+
+* Angaben: Sparrate, Rhythmus, Ausführungstag (2× monatlich: zwei Tage; wöchentlich/14-täglich: Wochentag des
+  Starts), Start – **auch in der Vergangenheit** (höchstens 5 Jahre) –, optional Ende, Konto, Gebühr, Zahlungsweg
+  (Kontoguthaben oder Lastschrift).
+* Jeder Termin ab Start bis heute wird mit dem historischen Tageskurs **geschätzt** und erscheint unter „Zu prüfen“ –
+  freigeben, anpassen oder verwerfen wie gewohnt (Anpassen auch vor dem Importstand). Schon erfasste Käufe
+  (Import oder Journal, gleiche Toleranzen wie oben) ersetzen ihre Schätzung – kein Kauf wird doppelt gezählt.
+* Anders als bei erkannten Plänen entfernt der Import-Abgleich Schätzungen angelegter Pläne **nicht** („nicht im
+  Import“): Der Plan ergänzt bewusst, was im Import fehlt. Die Erkennung beendet oder überschreibt angelegte Pläne
+  nie; aus freigegebenen Ausführungen eines angelegten Plans entsteht kein zweiter, „erkannter“ Plan.
+* Ist für Konto und Position bereits ein Plan erkannt, weist das Formular darauf hin (ein zweiter Plan schätzt
+  zusätzliche Käufe).
+* **Löschen** nur für angelegte Pläne: offene Schätzungen entfallen, freigegebene Buchungen bleiben (wahlweise
+  mit entfernen → „verworfen“ im Verlauf). Erkannte Pläne werden wie bisher deaktiviert (*an/aus/automatisch*).
+
 **Grenzen:** Sparpläne gegen Krypto (z. B. USDC → BTC), Entnahmepläne und Sparpläne mit dynamischer Rate
 werden nicht erkannt. Wird ein Sparplan nach dem Importstand ausgesetzt, entstehen Schätzungen, bis sie
 verworfen oder durch den nächsten Import als „nicht im Import“ entfernt werden.

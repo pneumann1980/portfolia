@@ -36,6 +36,7 @@
       {% if not a.is_fiat %}<div class="row quick-btns mt-6 gap-6 justify-end">
         <a class="btn sm qt-sell" href="/journal/quick?asset={{ aid_q }}&amp;side=sell" title="Verkauf erfassen">− Verkauf</a>
         <a class="btn sm qt-buy" href="/journal/quick?asset={{ aid_q }}&amp;side=buy" title="Kauf erfassen">+ Kauf</a>
+        <a class="btn sm qt-plan" href="/plans/new?asset={{ aid_q }}" title="Sparplan anlegen – auch rückwirkend">↻ Sparplan</a>
         {% if pos %}<a class="btn sm ghost" href="/journal/writeoff?asset={{ aid_q }}" title="Bestand als Verlust (Totalverlust) ausbuchen">Ausbuchen …</a>{% endif %}
         <a class="btn sm ghost" href="/changes/new?asset={{ aid_q }}" title="Ticker geändert, Token umgestellt (z. B. MATIC → POL)">Ticker/Umstellung …</a></div>{% endif %}
     </div>

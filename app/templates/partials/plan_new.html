@@ -1,0 +1,27 @@
+{# Sparplan anlegen (0.123): aus dem Steckbrief bzw. der Positionsliste. Start auch in der Vergangenheit – jeder Termin
+   bis heute wird eine Schätzung („Zu prüfen“), vorhandene Käufe ersetzen ihre Schätzung. #}
+<form method="post" action="/plans/new" class="quick-trade stack" hx-post="/plans/new" hx-target="this" hx-swap="outerHTML">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="asset" value="{{ a.asset_id }}">
+  <div class="hint"><b>{{ a.name }}</b> ({{ a.symbol }})</div>
+  {% if errors %}<div class="alert crit"><span class="icon">!</span><div>{% for e in errors %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div></div>{% endif %}
+  {% if detected %}<div class="alert warn"><span class="icon">!</span><div>Für {{ detected.account }} ist bereits ein Sparplan erkannt ({{ detected.amount_eur|eur }}, {{ freqs.get(detected.freq, detected.freq) }}). Ein zweiter Plan schätzt zusätzliche Käufe – nur anlegen, wenn es wirklich ein weiterer Plan ist.</div></div>{% endif %}
+  <div class="form-grid">
+    <label class="field">Sparrate (EUR)<input name="amount" inputmode="decimal" required value="{{ data.amount or '' }}" autofocus></label>
+    <label class="field">Rhythmus<select name="freq">{% for k, lbl in freqs.items() %}<option value="{{ k }}" {{ 'selected' if data.freq == k }}>{{ lbl }}</option>{% endfor %}</select></label>
+    <label class="field">Ausführungstag<input name="day" type="number" min="1" max="31" value="{{ data.day or '' }}"></label>
+    <label class="field">2. Tag (nur 2× monatlich)<input name="day2" type="number" min="1" max="31" value="{{ data.day2 or '' }}"></label>
+    <label class="field">Start<input type="date" name="start" required value="{{ data.start }}"></label>
+    <label class="field">Ende (optional)<input type="date" name="end" value="{{ data.end or '' }}"></label>
+  </div>
+  <details {{ 'open' if data.fee or data.funding == 'external' }}><summary>Konto, Gebühr, Zahlungsweg (optional)</summary>
+    <div class="form-grid mt-8">
+      <label class="field">Börse/Depot (Konto)<input name="account" list="pl-accounts" required value="{{ data.account or '' }}"></label>
+      <label class="field">Gebühr je Ausführung (EUR)<input name="fee" inputmode="decimal" value="{{ data.fee or '' }}"></label>
+      <label class="field">Bezahlt<select name="funding"><option value="cash" {{ 'selected' if data.funding != 'external' }}>vom Kontoguthaben</option><option value="external" {{ 'selected' if data.funding == 'external' }}>per Lastschrift (Guthaben bleibt)</option></select></label>
+    </div>
+    <datalist id="pl-accounts">{% for acc in accounts %}<option value="{{ acc }}">{% endfor %}</datalist>
+  </details>
+  <p class="hint">Wöchentlich und alle 2 Wochen: Wochentag des Starts. Fällt ein Termin aufs Wochenende, gilt der Montag. Jeder Termin ab Start bis heute wird mit dem historischen Tageskurs <b>geschätzt</b> und erscheint unter „Zu prüfen“ – freigeben wie gewohnt. Käufe, die schon erfasst sind (Import oder Journal), ersetzen ihre Schätzung. Start höchstens {{ max_years }} Jahre zurück.</p>
+  <div class="row gap-8"><button class="btn primary" type="submit">Sparplan anlegen</button></div>
+</form>

@@ -11,7 +11,7 @@
   abweichen. Geschätzte Buchungen sind im Portfolio enthalten und markiert. Nach Prüfung freigeben (ggf. vorher anpassen);
   enthält ein späterer Import die echte Buchung oder wird sie manuell erfasst, ersetzt sie die Schätzung automatisch.</div></div>
 {% if errors %}<div class="alert crit"><span class="icon">!</span><div>{% for e in errors %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div></div>{% endif %}
-{% if saved %}<div class="alert good"><span class="icon">✓</span><div>{{ {'confirmed': 'Freigegeben.', 'dismissed': 'Verworfen.', 'edited': 'Gespeichert.', 'plan': 'Sparplan gespeichert.', 'update': 'Sparpläne geprüft.'}.get(saved, 'Gespeichert.') }}</div></div>{% endif %}
+{% if saved %}<div class="alert good"><span class="icon">✓</span><div>{{ {'confirmed': 'Freigegeben.', 'dismissed': 'Verworfen.', 'edited': 'Gespeichert.', 'plan': 'Sparplan gespeichert.', 'update': 'Sparpläne geprüft.', 'created': 'Sparplan angelegt – die Termine bis heute stehen unter „Zu prüfen“; schon erfasste Käufe haben ihre Schätzung ersetzt.', 'deleted': 'Sparplan gelöscht.'}.get(saved, 'Gespeichert.') }}</div></div>{% endif %}
 
 <section class="card" id="pending">
   <div class="card-head"><h2>Zu prüfen {% if pending %}<span class="badge warn">{{ pending|length }}</span>{% endif %}</h2>
@@ -77,7 +77,7 @@
 </section>
 
 <section class="card mt-16" id="plans">
-  <div class="card-head"><h2>Erkannte Sparpläne</h2><span class="hint">aus den Käufen der letzten 14 Monate je Konto und Position</span></div>
+  <div class="card-head"><h2>Sparpläne</h2><span class="hint">erkannt aus den Käufen der letzten 14 Monate je Konto und Position – oder selbst angelegt (Steckbrief einer Position: „↻ Sparplan“)</span></div>
   {% if plans %}
   <div class="table-wrap cards-wrap"><table class="compact cards">
     <thead><tr><th>Position</th><th>Rhythmus</th><th class="num">Sparrate</th><th>Letzte Ausführung</th><th>Nächste</th><th>Status</th><th>Schätzen</th></tr></thead>
@@ -85,7 +85,7 @@
     {% for p in plans %}
       <tr class="{{ 'is-ended' if p.status == 'ended' }}">
         <td class="wide" data-label="Position"><a href="{{ asset_url(p.asset_id) }}">{{ asset_name(p.asset_id) }}</a>
-          <div class="hint">{{ p.account }} · {{ p.executions }} Ausführungen · Sicherheit {{ p.confidence }}</div></td>
+          <div class="hint">{{ p.account }} · {% if p.origin == 'manual' %}<span class="badge info">angelegt</span> ab {{ p.start_date|date_de }}{% if p.end_date %} bis {{ p.end_date|date_de }}{% endif %} · {{ p.executions }} Termine{% else %}{{ p.executions }} Ausführungen · Sicherheit {{ p.confidence }}{% endif %}</div></td>
         <td data-label="Rhythmus">{{ p.label }}{% if not p.date_only and p.time_local %}<div class="hint">ca. {{ p.time_local }} Uhr{% if p.funding == 'external' %} · per Lastschrift{% endif %}</div>{% endif %}</td>
         <td class="num" data-label="Sparrate">
           <form method="post" action="/plans/plan/amount" class="inline-amount">
@@ -97,7 +97,7 @@
         </td>
         <td class="nowrap" data-label="Letzte Ausführung">{{ p.last_date|date_de }}</td>
         <td class="nowrap" data-label="Nächste">{{ p.next_due|date_de if p.status == 'active' else '–' }}</td>
-        <td data-label="Status">{% if p.status == 'active' %}<span class="badge good">läuft</span>{% elif p.status == 'paused' %}<span class="badge warn" title="Eine planmäßige Ausführung fehlt im Import">ausgesetzt?</span>{% else %}<span class="badge">beendet</span>{% endif %}</td>
+        <td data-label="Status">{% if p.origin == 'manual' %}{% if p.status == 'active' %}<span class="badge good">läuft</span>{% else %}<span class="badge">beendet</span>{% endif %}{% elif p.status == 'active' %}<span class="badge good">läuft</span>{% elif p.status == 'paused' %}<span class="badge warn" title="Eine planmäßige Ausführung fehlt im Import">ausgesetzt?</span>{% else %}<span class="badge">beendet</span>{% endif %}</td>
         <td class="wide" data-label="Schätzen">
           <form method="post" action="/plans/plan/enabled">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="key" value="{{ p.key }}">
@@ -108,12 +108,18 @@
             </select>
             <noscript><button class="btn sm" type="submit">OK</button></noscript>
           </form>
+          {% if p.origin == 'manual' %}<details class="mt-6"><summary class="hint">Löschen …</summary>
+            <form method="post" action="/plans/plan/delete" class="stack mt-6">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="key" value="{{ p.key }}">
+              <label class="hint"><input type="checkbox" name="with_confirmed" value="1"> auch freigegebene Buchungen dieses Plans entfernen</label>
+              <button class="btn sm danger" type="submit">Sparplan löschen</button>
+            </form></details>{% endif %}
         </td>
       </tr>
     {% endfor %}
     </tbody>
   </table></div>
-  <p class="hint">Erkannt werden wöchentliche, 14-tägliche, 2× monatliche, monatliche, zweimonatliche und vierteljährliche Käufe mit stabiler Sparrate (mind. 3 Ausführungen). Pläne mit geringer Sicherheit werden nur geschätzt, wenn „an“ gewählt ist. Eine geänderte Sparrate gilt für alle noch nicht geprüften Schätzungen.</p>
+  <p class="hint">Selbst angelegte Pläne werden nie „beendet“ oder durch die Erkennung überschrieben; ihre Schätzungen bleiben auch dann, wenn der Import den Termin nicht enthält – ein passender Kauf ersetzt sie. Löschen lassen sich nur angelegte Pläne, erkannte werden deaktiviert („aus“). Erkannt werden wöchentliche, 14-tägliche, 2× monatliche, monatliche, zweimonatliche und vierteljährliche Käufe mit stabiler Sparrate (mind. 3 Ausführungen). Pläne mit geringer Sicherheit werden nur geschätzt, wenn „an“ gewählt ist. Eine geänderte Sparrate gilt für alle noch nicht geprüften Schätzungen.</p>
   {% else %}<p class="hint">Keine laufenden Sparpläne erkannt.</p>{% endif %}
 </section>
 

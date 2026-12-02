@@ -51,7 +51,8 @@
         <td>{{ sparks.get(p.asset_id, '') }}</td>
         <td class="nowrap quick-btns">{% if not p.asset.is_fiat %}{% set q = urlq(p.asset_id) %}
           <a class="icon-btn qt-sell" href="/journal/quick?asset={{ q }}&amp;side=sell" data-panel="/journal/quick?asset={{ q }}&amp;side=sell" data-title="Verkauf · {{ p.asset.name }}" aria-label="{{ p.asset.name }} verkaufen" title="Verkauf erfassen">−</a>
-          <a class="icon-btn qt-buy" href="/journal/quick?asset={{ q }}&amp;side=buy" data-panel="/journal/quick?asset={{ q }}&amp;side=buy" data-title="Kauf · {{ p.asset.name }}" aria-label="{{ p.asset.name }} kaufen" title="Kauf erfassen">+</a>{% endif %}</td>
+          <a class="icon-btn qt-buy" href="/journal/quick?asset={{ q }}&amp;side=buy" data-panel="/journal/quick?asset={{ q }}&amp;side=buy" data-title="Kauf · {{ p.asset.name }}" aria-label="{{ p.asset.name }} kaufen" title="Kauf erfassen">+</a>
+          <a class="icon-btn qt-plan" href="/plans/new?asset={{ q }}" data-panel="/plans/new?asset={{ q }}" data-title="Sparplan · {{ p.asset.name }}" aria-label="Sparplan für {{ p.asset.name }} anlegen" title="Sparplan anlegen">↻</a>{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="11" class="hint">Keine Positionen für diese Auswahl.</td></tr>
