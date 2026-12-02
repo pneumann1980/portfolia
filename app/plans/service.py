@@ -25,7 +25,18 @@ from typing import Any
 from app.db import Database
 from app.importer.zipbuilder import TX_COLUMNS
 from app.ledger.models import Portfolio, Tx
-from app.plans.detect import FREQS, GRACE_DAYS, WEEKDAYS, Plan, buy_series, detect_plans
+from app.plans.detect import (
+    DAY_STEP,
+    FREQS,
+    GRACE_DAYS,
+    MONTH_STEP,
+    WEEKDAYS,
+    Plan,
+    add_months,
+    buy_series,
+    detect_plans,
+    schedule,
+)
 from app.prices.lookup import price_eur_on
 from app.util.numbers import parse_number
 from app.util.timeutil import fmt_de_date, iso, local_tz, parse_iso, to_local_date, today_local
@@ -41,6 +52,9 @@ CENT = Decimal("0.01")
 # Schätzkurs weicht um mehr als diesen Faktor vom letzten Kauf laut Import ab → Hinweis „Kurs prüfen“
 # (typische Ursachen: falsche Kursreihe, nicht berücksichtigter Split, GBp statt GBP)
 PRICE_JUMP = Decimal(2)
+# Selbst angelegte Sparpläne (0.123): Start höchstens so weit zurück, Termine je Plan höchstens so viele
+MANUAL_YEARS = 5
+MANUAL_LIMIT = 400
 STATUS_LABEL = {"estimated": "geschätzt", "confirmed": "bestätigt", "superseded": "durch Import ersetzt",
                 "missing": "nicht im Import – entfernt", "dismissed": "verworfen"}
 
@@ -101,6 +115,43 @@ def estimated_assets(db: Database) -> set[str]:
     return {r[0] for r in db.q("SELECT DISTINCT asset_id FROM tx_estimate WHERE status='estimated'")}
 
 
+def plan_days(row: Any) -> tuple[int, ...]:
+    return tuple(int(x) for x in str(row["days_json"] or "[]").strip("[]").split(",") if x.strip())
+
+
+def manual_dates(row: Any, until: date, limit: int = MANUAL_LIMIT) -> list[date]:
+    """Termine eines angelegten Plans von ``start_date`` bis ``until`` bzw. ``end_date`` (je früher).
+
+    Nutzt dieselbe Terminberechnung wie die Erkennung; der Anker liegt eine Periode vor dem Start, damit der erste
+    Termin im Startmonat bzw. am Starttag selbst liegen kann."""
+    start = date.fromisoformat(str(row["start_date"]))
+    stop = until
+    if row["end_date"]:
+        stop = min(stop, date.fromisoformat(str(row["end_date"])))
+    if stop < start:
+        return []
+    freq = str(row["freq"])
+    weekday = row["weekday"]
+    if freq in DAY_STEP:
+        anchor = start - timedelta(days=DAY_STEP[freq])
+        weekday = start.weekday() if weekday is None else int(weekday)
+    elif freq == "semimonthly":
+        anchor = date(start.year, start.month, 1) - timedelta(days=1)
+    else:
+        anchor = add_months(date(start.year, start.month, 1), -MONTH_STEP.get(freq, 1), 1)
+    return schedule(freq, plan_days(row), weekday, anchor, bool(row["weekend_shift"]), start - timedelta(days=1),
+                    stop, limit)
+
+
+def _manual_plan(row: Any) -> Plan:
+    """Angelegten Plan als ``Plan`` (für die Schätzung – ohne Ausführungen)."""
+    return Plan(key=row["key"], account=row["account"], asset_id=row["asset_id"], freq=row["freq"],
+                days=plan_days(row), weekday=row["weekday"], time_local=row["time_local"] or "12:00",
+                date_only=bool(row["date_only"]), amount=_dec(row["amount_eur"]), fee=_dec(row["fee_eur"]),
+                qty_decimals=int(row["qty_decimals"]), funding_asset=row["funding_asset"], funding=row["funding"],
+                weekend_shift=bool(row["weekend_shift"]), confidence="hoch", status=row["status"])
+
+
 # ----------------------------------------------------------------------------------------------------
 # Service
 # ----------------------------------------------------------------------------------------------------
@@ -155,16 +206,21 @@ class PlanService:
                 )
             if seen:
                 ph = ",".join("?" * len(seen))
-                c.execute(f"UPDATE plan SET status='ended', updated_at=? WHERE status!='ended' AND key NOT IN ({ph})",
-                          (now, *seen))
+                c.execute(f"UPDATE plan SET status='ended', updated_at=? WHERE status!='ended' AND origin='detected' "
+                          f"AND key NOT IN ({ph})", (now, *seen))
             else:
-                c.execute("UPDATE plan SET status='ended', updated_at=? WHERE status!='ended'", (now,))
+                c.execute("UPDATE plan SET status='ended', updated_at=? WHERE status!='ended' AND origin='detected'",
+                          (now,))
         return {r["key"]: r for r in self.db.q("SELECT * FROM plan")}
 
     def _estimate_values(self, amount: Decimal, price: Decimal, decimals: int) -> tuple[Decimal, Decimal]:
         q = Decimal(1).scaleb(-decimals)
         qty = (amount / price).quantize(q, rounding=ROUND_DOWN)
         return qty, amount
+
+    def _manual_tx_ids(self) -> set[str]:
+        return {r[0] for r in self.db.q("SELECT e.tx_id FROM tx_estimate e JOIN plan p ON p.key=e.plan_key "
+                                        "WHERE p.origin='manual'")}
 
     def update(self, today: date | None = None, now: datetime | None = None) -> dict[str, Any]:
         base = self.ctx.recorded_portfolio()
@@ -175,6 +231,11 @@ class PlanService:
         today = today or now.astimezone(tz).date()
         cut = cutoff_of(base)
         plans = detect_plans(base, cut)
+        # Freigegebene Ausführungen angelegter Pläne zählen als erfasst – daraus „erkennt“ die Erkennung sonst einen
+        # zweiten Plan für dieselben Termine (doppelte Schätzungen). Solche Folgen gehören zum angelegten Plan.
+        manual_ids = self._manual_tx_ids()
+        if manual_ids:
+            plans = [p for p in plans if 2 * sum(e.tx_id in manual_ids for e in p.executions) < len(p.executions)]
         if base.valuation_date is None:
             # Ohne Import gibt es keinen Stichtag, bis zu dem die Daten vollständig sind: noch ungeprüfte Schätzungen
             # gelten als Ausführung, bis der Nutzer sie verwirft – sonst würde jede spätere manuelle Buchung
@@ -186,7 +247,7 @@ class PlanService:
                     p.assess(cut, last_seen=pending[p.key])
         stamp = iso(datetime.now(UTC))
         rows = self._store_plans(plans, stamp)
-        created = refreshed = dismissed = 0
+        count = {"created": 0, "refreshed": 0}
         no_price: list[str] = []
         for p in plans:
             row = rows[p.key]
@@ -194,49 +255,25 @@ class PlanService:
                 continue
             amount = _dec(row["user_amount"]) if row["user_amount"] else p.amount
             grace = GRACE_DAYS[p.freq]
-            hh, mm = (int(x) for x in p.time_local.split(":"))
             for d in p.schedule(max(p.last_date, cut - timedelta(days=grace)), today, limit=MAX_PER_PLAN):
-                when = datetime.combine(d, time(12, 0) if p.date_only else time(hh, mm), tzinfo=tz)
-                if when > now:
-                    continue  # Ausführungszeitpunkt noch nicht erreicht
-                ex = self.db.q1("SELECT * FROM tx_estimate WHERE plan_key=? AND due_date=?", (p.key, d.isoformat()))
-                if ex is not None:
-                    if ex["status"] == "estimated" and not ex["user_edited"] and not ex["price_final"]:
-                        pr = self.price_on(base, p.asset_id, d, today)
-                        if pr and (pr[2] or pr[1] != ex["price_source"]):
-                            qty, value = self._estimate_values(_dec(ex["value_eur"]), pr[0], p.qty_decimals)
-                            self.db.x("UPDATE tx_estimate SET qty=?, price_eur=?, price_source=?, price_final=?, "
-                                      "updated_at=? WHERE id=?",
-                                      (str(qty), str(pr[0].quantize(Decimal("0.000001"))), pr[1], int(pr[2]), stamp,
-                                       ex["id"]))
-                            refreshed += 1
-                    continue
-                pr = self.price_on(base, p.asset_id, d, today)
-                if pr is None:
-                    no_price.append(f"{p.asset_id} {d.isoformat()}")
-                    continue
-                price, source, final = pr
-                qty, value = self._estimate_values(amount, price, p.qty_decimals)
-                if qty <= 0:
-                    continue
-                self.db.x(
-                    """INSERT INTO tx_estimate(plan_key, tx_id, due_date, ts_utc, date_only, account, asset_id, qty,
-                           price_eur, value_eur, fee_eur, funding_asset, funding, price_source, price_final, status,
-                           import_id, created_at, updated_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'estimated',?,?,?)""",
-                    (p.key, f"SP-{row['id']}-{d.strftime('%Y%m%d')}", d.isoformat(), iso(when.astimezone(UTC)),
-                     int(p.date_only), p.account, p.asset_id, str(qty), str(price.quantize(Decimal("0.000001"))),
-                     str(value.quantize(CENT)), str(p.fee.quantize(CENT)), p.funding_asset, p.funding, source,
-                     int(final), base.import_id, stamp, stamp),
-                )
-                created += 1
-        # Unbestätigte Schätzungen deaktivierter oder pausierter Pläne zurückziehen
+                self._estimate(p, row, d, amount, base, today, now, stamp, count, no_price)
+        for row in rows.values():
+            if row["origin"] != "manual" or not self._plan_enabled(row):
+                continue
+            p = _manual_plan(row)
+            amount = _dec(row["user_amount"]) if row["user_amount"] else p.amount
+            for d in manual_dates(row, today):
+                self._estimate(p, row, d, amount, base, today, now, stamp, count, no_price)
+        self._refresh_manual(today)
+        # Unbestätigte Schätzungen deaktivierter oder pausierter Pläne zurückziehen (angelegte: nur deaktivierte)
+        dismissed = 0
         for key, row in rows.items():
-            if row["status"] != "active" or not self._plan_enabled(row):
-                note = ("Sparplan deaktiviert" if not self._plan_enabled(row)
-                        else "Sparplan laut Import pausiert/beendet")
+            off = not self._plan_enabled(row)
+            if off or (row["origin"] != "manual" and row["status"] != "active"):
+                note = "Sparplan deaktiviert" if off else "Sparplan laut Import pausiert/beendet"
                 dismissed += self.db.x("UPDATE tx_estimate SET status='dismissed', note=?, updated_at=? "
                                        "WHERE plan_key=? AND status='estimated'", (note, stamp, key)).rowcount
+        created, refreshed = count["created"], count["refreshed"]
         if created or refreshed or dismissed:
             self.ctx.invalidate_overlay()
         res = {"plans": len(plans), "active": sum(1 for p in plans if p.status == "active"), "created": created,
@@ -244,6 +281,57 @@ class PlanService:
         if created or dismissed:
             log.info("Sparpläne: %s", res)
         return res
+
+    def _estimate(self, p: Plan, row: Any, d: date, amount: Decimal, base: Portfolio, today: date, now: datetime,
+                  stamp: str | None, count: dict[str, int], no_price: list[str]) -> None:
+        """Schätzung für den Termin ``d`` anlegen bzw. ihren Kurs auffrischen (idempotent je Plan und Termin)."""
+        hh, mm = (int(x) for x in (p.time_local or "12:00").split(":"))
+        when = datetime.combine(d, time(12, 0) if p.date_only else time(hh, mm), tzinfo=local_tz())
+        if when > now:
+            return  # Ausführungszeitpunkt noch nicht erreicht
+        ex = self.db.q1("SELECT * FROM tx_estimate WHERE plan_key=? AND due_date=?", (p.key, d.isoformat()))
+        if ex is not None:
+            if ex["status"] == "estimated" and not ex["user_edited"] and not ex["price_final"]:
+                pr = self.price_on(base, p.asset_id, d, today)
+                if pr and (pr[2] or pr[1] != ex["price_source"]):
+                    qty, _ = self._estimate_values(_dec(ex["value_eur"]), pr[0], p.qty_decimals)
+                    self.db.x("UPDATE tx_estimate SET qty=?, price_eur=?, price_source=?, price_final=?, "
+                              "updated_at=? WHERE id=?",
+                              (str(qty), str(pr[0].quantize(Decimal("0.000001"))), pr[1], int(pr[2]), stamp,
+                               ex["id"]))
+                    count["refreshed"] += 1
+            return
+        pr = self.price_on(base, p.asset_id, d, today)
+        if pr is None:
+            no_price.append(f"{p.asset_id} {d.isoformat()}")
+            return
+        price, source, final = pr
+        qty, value = self._estimate_values(amount, price, p.qty_decimals)
+        if qty <= 0:
+            return
+        self.db.x(
+            """INSERT INTO tx_estimate(plan_key, tx_id, due_date, ts_utc, date_only, account, asset_id, qty,
+                   price_eur, value_eur, fee_eur, funding_asset, funding, price_source, price_final, status,
+                   import_id, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'estimated',?,?,?)""",
+            (p.key, f"SP-{row['id']}-{d.strftime('%Y%m%d')}", d.isoformat(), iso(when.astimezone(UTC)),
+             int(p.date_only), p.account, p.asset_id, str(qty), str(price.quantize(Decimal("0.000001"))),
+             str(value.quantize(CENT)), str(p.fee.quantize(CENT)), p.funding_asset, p.funding, source,
+             int(final), base.import_id, stamp, stamp),
+        )
+        count["created"] += 1
+
+    def _refresh_manual(self, today: date) -> None:
+        """Anzeige angelegter Pläne: Ausführungen, letzter/nächster Termin, läuft/beendet (Ende erreicht)."""
+        for row in self.db.q("SELECT * FROM plan WHERE origin='manual'"):
+            done = self.db.q1("SELECT COUNT(*) AS n, MAX(due_date) AS last FROM tx_estimate WHERE plan_key=? "
+                              "AND status IN ('estimated','confirmed','superseded')", (row["key"],))
+            nxt = manual_dates(row, today + timedelta(days=400))
+            nxt = [d for d in nxt if d > today][:1]
+            ended = bool(row["end_date"]) and date.fromisoformat(str(row["end_date"])) < today
+            self.db.x("UPDATE plan SET executions=?, last_date=?, next_due=?, status=? WHERE id=?",
+                      (int(done["n"] or 0) if done else 0, (done["last"] if done else None) or row["start_date"],
+                       nxt[0].isoformat() if nxt and not ended else None, "ended" if ended else "active", row["id"]))
 
     # -- Abgleich mit neuem Import ----------------------------------------------------------------------
     def reconcile(self) -> dict[str, Any]:
@@ -254,6 +342,7 @@ class PlanService:
         # „fehlt im Import“ nur mit Import-Stichtag – ohne Import ist unbekannt, bis wann die Daten vollständig sind
         cut = base.valuation_date
         freq_of = {r["key"]: r["freq"] for r in self.db.q("SELECT key, freq FROM plan")}
+        manual = {r[0] for r in self.db.q("SELECT key FROM plan WHERE origin='manual'")}
         buys: dict[tuple[str, str], list[Tx]] = defaultdict(list)
         for t in base.txs:
             if t.origin in ("import", "journal") and t.type == "buy" and t.to_asset and t.to_account and t.to_qty:
@@ -288,6 +377,8 @@ class PlanService:
                           (best[1].tx_id, f"ersetzt durch {what} {best[1].tx_id}", stamp, r["id"]))
                 superseded += 1
                 continue
+            if r["plan_key"] in manual:
+                continue  # angelegter Plan (0.123): ergänzt bewusst, was im Import fehlt – nie „fehlt im Import“
             grace = GRACE_DAYS.get(freq_of.get(r["plan_key"], "monthly"), 5)
             if cut is not None and max(est_date, date.fromisoformat(r["due_date"])) <= cut - timedelta(days=grace):
                 if r["status"] == "estimated":
@@ -367,7 +458,8 @@ class PlanService:
         base = self.ctx.recorded_portfolio()
         if d is not None and d > today_local() + timedelta(days=1):
             errors.append("Datum liegt in der Zukunft.")
-        if d is not None and base is not None and base.valuation_date is not None:
+        manual = bool(self.db.scalar("SELECT 1 FROM plan WHERE key=? AND origin='manual'", (r["plan_key"],)))
+        if d is not None and base is not None and base.valuation_date is not None and not manual:
             cut = base.valuation_date
             if d < cut - timedelta(days=10):
                 errors.append(f"Datum liegt vor dem Importstand ({fmt_de_date(cut)}) – solche Buchungen gehören in den "
@@ -391,6 +483,98 @@ class PlanService:
         )
         self.ctx.invalidate_overlay()
         return []
+
+    # -- Angelegte Sparpläne (0.123) --------------------------------------------------------------------
+    def create_manual(self, form: Mapping[str, Any]) -> tuple[str | None, list[str]]:
+        """Sparplan anlegen (auch rückwirkend). Rückgabe: (Schlüssel, Fehler). Danach werden alle Termine ab Start bis
+        heute geschätzt und mit erfassten Käufen abgeglichen (vorhandene Ausführungen ersetzen ihre Schätzung)."""
+        errors: list[str] = []
+        base = self.ctx.recorded_portfolio()
+        assets = base.assets if base is not None else {}
+        asset_id = str(form.get("asset") or "").strip()
+        info = assets.get(asset_id)
+        if info is None or getattr(info, "is_fiat", False):
+            errors.append("Position nicht gefunden.")
+        account = str(form.get("account") or "").strip()
+        if not account:
+            errors.append("Bitte ein Konto (Börse/Depot) angeben.")
+        amount = parse_number(form.get("amount"))
+        if amount is None or amount <= 0:
+            errors.append("Sparrate muss größer als 0 sein.")
+        fee = parse_number(form.get("fee")) or Decimal(0)
+        if fee < 0:
+            errors.append("Gebühr darf nicht negativ sein.")
+        freq = str(form.get("freq") or "monthly")
+        if freq not in FREQS:
+            errors.append("Rhythmus unbekannt.")
+        today = today_local()
+        try:
+            start = date.fromisoformat(str(form.get("start") or "").strip())
+        except ValueError:
+            start = None
+            errors.append("Startdatum ungültig.")
+        end: date | None = None
+        if str(form.get("end") or "").strip():
+            try:
+                end = date.fromisoformat(str(form.get("end")).strip())
+            except ValueError:
+                errors.append("Enddatum ungültig.")
+        if start is not None:
+            if start < add_months(today, -12 * MANUAL_YEARS):
+                errors.append(f"Start liegt mehr als {MANUAL_YEARS} Jahre zurück.")
+            if start > add_months(today, 12):
+                errors.append("Start liegt mehr als ein Jahr in der Zukunft.")
+            if end is not None and end < start:
+                errors.append("Ende liegt vor dem Start.")
+        days: tuple[int, ...] = ()
+        if freq not in DAY_STEP:
+            raw = [str(form.get("day") or ""), str(form.get("day2") or "")] if freq == "semimonthly" else \
+                [str(form.get("day") or "")]
+            try:
+                days = tuple(sorted({int(x) for x in raw if x.strip()}))
+            except ValueError:
+                days = ()
+            if not days or any(not 1 <= x <= 31 for x in days) or (freq == "semimonthly" and len(days) != 2):
+                errors.append("Ausführungstag 1–31 angeben" + (" (zwei verschiedene Tage)." if freq == "semimonthly"
+                                                                  else "."))
+        funding = "external" if form.get("funding") == "external" else "cash"
+        if errors or start is None or amount is None:
+            return None, errors
+        key = f"manual|{account}|{asset_id}|{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}"
+        stamp = iso(datetime.now(UTC))
+        decimals = 8 if getattr(info, "asset_class", "") == "crypto" else 6
+        self.db.x(
+            """INSERT INTO plan(key, account, asset_id, freq, days_json, weekday, time_local, date_only, amount_eur,
+                   fee_eur, qty_decimals, funding_asset, funding, weekend_shift, executions, first_date, last_date,
+                   next_due, confidence, status, enabled, detected_at, updated_at, origin, start_date, end_date)
+               VALUES (?,?,?,?,?,?,'12:00',1,?,?,?,?,?,1,0,?,?,NULL,'hoch','active',1,?,?,'manual',?,?)""",
+            (key, account, asset_id, freq, str(list(days)), start.weekday() if freq in DAY_STEP else None,
+             str(amount.quantize(CENT)), str(fee.quantize(CENT)), decimals, "EUR", funding, start.isoformat(),
+             start.isoformat(), stamp, stamp, start.isoformat(), end.isoformat() if end else None))
+        self.update()
+        self.reconcile()
+        return key, []
+
+    def delete_manual(self, key: str, with_confirmed: bool = False) -> bool:
+        """Angelegten Plan löschen: offene Schätzungen entfallen; freigegebene bleiben als Buchungen, außer
+        ``with_confirmed`` (dann verworfen – im Verlauf sichtbar). Erkannte Pläne lassen sich nur deaktivieren."""
+        row = self.db.q1("SELECT * FROM plan WHERE key=? AND origin='manual'", (key,))
+        if row is None:
+            return False
+        stamp = iso(datetime.now(UTC))
+        with self.db.transaction() as c:
+            c.execute("DELETE FROM tx_estimate WHERE plan_key=? AND status='estimated'", (key,))
+            if with_confirmed:
+                c.execute("UPDATE tx_estimate SET status='dismissed', note='Sparplan gelöscht', updated_at=? "
+                          "WHERE plan_key=? AND status='confirmed'", (stamp, key))
+            c.execute("DELETE FROM plan WHERE id=?", (row["id"],))
+        self.ctx.invalidate_overlay()
+        return True
+
+    def detected_for(self, account: str, asset_id: str) -> Any:
+        """Laufender erkannter Plan für Konto und Position (Hinweis vor dem Anlegen eines zweiten)."""
+        return self.db.q1("SELECT * FROM plan WHERE origin='detected' AND status='active' AND account=? AND asset_id=?",
+                          (account, asset_id))
 
     def set_enabled(self, key: str, value: str) -> None:
         enabled = None if value == "auto" else (1 if value == "on" else 0)

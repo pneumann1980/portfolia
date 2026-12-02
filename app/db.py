@@ -1392,6 +1392,13 @@ CREATE TABLE IF NOT EXISTS ai_error (
   PRIMARY KEY (day, model, task, code)
 );
 """),
+    (49, """
+-- 0.123: Sparpläne selbst anlegen (Steckbrief einer Position) – auch rückwirkend. Herkunft „manual“ wird von der
+-- Erkennung nie beendet oder überschrieben; Start/Ende begrenzen die Termine. Löschen nur für angelegte Pläne.
+ALTER TABLE plan ADD COLUMN origin TEXT NOT NULL DEFAULT 'detected';
+ALTER TABLE plan ADD COLUMN start_date TEXT;
+ALTER TABLE plan ADD COLUMN end_date TEXT;
+"""),
 ]
 
 
