@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "partials/marktlage_card.html" import ml_card, tone_cls with context %}
+{% block title %}Marktlage{% endblock %}
+{% block heading %}Marktlage{% endblock %}
+{% block topbar_actions %}
+  <a class="btn sm ghost" href="/marktlage/hilfe">Erklärung</a>
+{% endblock %}
+{% block content %}
+<p class="hint ml-disclaimer"><b>{{ T.DISCLAIMER }}</b></p>
+{% if saved == 'refresh' %}<div class="alert good"><span class="icon">✓</span><div>Abruf gestartet – die Werte erscheinen nach und nach (der erste Abruf lädt die gesamte Historie und kann einige Minuten dauern).</div></div>{% endif %}
+{% if saved == 'settings' %}<div class="alert good"><span class="icon">✓</span><div>Gespeichert.</div></div>{% endif %}
+{% if not c %}
+<section class="card">
+  <h2>Noch keine Daten</h2>
+  {% if demo %}<p>Im Demo-Modus lädt die Marktlage keine öffentlichen Daten.</p>
+  {% else %}<p>Beim ersten Start lädt Portfolia die öffentlichen Reihen (FRED, Yahoo, alternative.me, DefiLlama, Cboe) – das dauert einige Minuten.</p>
+  <form method="post" action="/marktlage/aktualisieren"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn primary" type="submit">Jetzt laden</button></form>{% endif %}
+</section>
+{% else %}
+{% set o = c.overall %}
+<section class="card ml-head" aria-labelledby="ml-gesamt">
+  <div class="card-head"><h2 id="ml-gesamt">Gesamtbild</h2><span class="hint">berechnet {{ c.computed_at|datetime_de }}</span></div>
+  <ul class="ml-layers">{% for l in o.layers %}<li class="ml-layer"><span class="badge {{ tone_cls(l.tone) }}"><span aria-hidden="true">{{ l.symbol }}</span> {{ l.word }}</span><span class="ml-layer-name">{{ l.label }}</span></li>{% endfor %}</ul>
+  <p class="ml-sentence">{{ o.sentence }}</p>
+  {% if o.crypto %}<p class="hint">{{ o.crypto }}</p>{% endif %}
+  <p><b>Was das bedeutet:</b> {{ o.meaning }}</p>
+  <p><b>Worauf achten:</b> {{ o.watch }}</p>
+  <div class="row gap-6 ml-ranges" role="group" aria-label="Zeitraum aller Charts">
+    <span class="hint">Zeitraum aller Charts:</span>{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}
+  </div>
+</section>
+
+<details class="box mt-16" id="ml-positionen"><summary>Deine Positionen im Trend</summary>
+  <div hx-get="/marktlage/positionen" hx-trigger="toggle from:#ml-positionen once" hx-swap="innerHTML"><p class="hint">Wird geladen …</p></div>
+</details>
+
+{% set groups = [('Finanzbedingungen', ['impuls', 'kurve']), ('Liquidität', ['netto', 'm2', 'stable']), ('Konjunktur', ['cfnai']), ('Märkte', ['trend', 'ath', 'breite', 'stimmung', 'kanal', 'korrelation'])] %}
+{% for label, keys in groups %}
+<section class="mt-16 ml-group" aria-label="{{ label }}">
+  <h2 class="ml-group-title">{{ loop.index }}. {{ label }}</h2>
+  <div class="ml-grid">{% for k in keys %}{% if k in c.cards %}{{ ml_card(c.cards[k]) }}{% endif %}{% endfor %}</div>
+</section>
+{% endfor %}
+
+<p class="mt-16"><a class="btn" href="/marktlage/vergleich">Reihen vergleichen</a> <a class="btn ghost" href="/marktlage/hilfe">Wie wird gerechnet?</a></p>
+
+<details class="box mt-16" id="quellen"><summary>Quellen und Abruf</summary>
+  <ul class="ml-sources">{% for s in c.sources %}<li><span class="badge {{ 'good' if s.ok else 'crit' }}">{{ 'ok' if s.ok else 'Fehler' }}</span> {{ s.name }}{% if s.last %} <span class="hint">· zuletzt {{ s.last|datetime_de }}</span>{% endif %}{% if not s.ok and s.error %} <span class="hint">· {{ s.error }}</span>{% endif %}</li>{% else %}<li class="hint">Noch kein Abruf.</li>{% endfor %}</ul>
+  <p class="hint">FRED täglich 23:15, Cboe werktags 23:30, alternative.me, DefiLlama und Yahoo täglich 02:30. Anfragen enthalten nur Reihen-IDs und Symbole, nie Bestände.</p>
+  <div class="row gap-8">
+    <form method="post" action="/marktlage/aktualisieren"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit">Jetzt abrufen</button></form>
+    <form method="post" action="/marktlage/einstellungen" class="row gap-6"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="hint"><input type="checkbox" name="cboe_backfill" value="1" {{ 'checked' if cboe_backfill }}> Put/Call-Lücke ab 10/2019 nachladen (langsam, eine Anfrage je 2 s)</label>
+      <button class="btn sm ghost" type="submit">Speichern</button></form>
+  </div>
+</details>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/js/marktlage.js?v={{ version }}"></script>{% endblock %}

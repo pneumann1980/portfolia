@@ -56,7 +56,8 @@ def schema_version(ctx: AppContext) -> int | None:
 
 def _providers(ctx: AppContext) -> str:
     names = {"COINGECKO_API_KEY": "coingecko", "FINNHUB_API_KEY": "finnhub", "YOUTUBE_API_KEY": "youtube",
-             "GEMINI_API_KEY": "gemini", "ANTHROPIC_API_KEY": "anthropic", "CRYPTOPANIC_API_KEY": "cryptopanic"}
+             "GEMINI_API_KEY": "gemini", "ANTHROPIC_API_KEY": "anthropic", "CRYPTOPANIC_API_KEY": "cryptopanic",
+             "FRED_API_KEY": "fred"}
     return " ".join(f"{names[k]}={'ja' if v else 'nein'}" for k, v in ctx.config.secrets.status().items() if k in names)
 
 

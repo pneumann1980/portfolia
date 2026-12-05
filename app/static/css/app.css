@@ -1382,3 +1382,34 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .content > .alert { margin-bottom: var(--gap-block); }
 .content > .card + .card, .content > .card + details.box, .content > details.box + .card,
 .content > details.box + details.box { margin-top: var(--gap-block); }
+
+/* -- Marktlage (0.124) ------------------------------------------------------------------------------ */
+.ml-disclaimer { margin: 0 0 var(--sp-12); }
+.ml-layers { list-style: none; padding: 0; margin: 0 0 var(--sp-12); display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); }
+.ml-layer { display: flex; flex-direction: column; gap: var(--sp-4); }
+.ml-layer .badge { align-self: flex-start; font-size: var(--fs-md); }
+.ml-layer-name { font-size: var(--fs-sm); color: var(--ink-2); }
+.ml-sentence { font-weight: var(--fw-semi); }
+.ml-ranges { flex-wrap: wrap; align-items: center; margin-top: var(--sp-8); }
+.ml-ranges button[aria-pressed="true"] { background: var(--surface-3); }
+.ml-group-title { font-size: var(--fs-lg); margin: 0 0 var(--sp-8); }
+.ml-grid { display: grid; grid-template-columns: 1fr; gap: var(--gap-block); }
+.ml-card h3 { font-size: var(--fs-md); margin: 0; }
+.ml-state { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; margin: 0 0 var(--sp-4); }
+.ml-word { font-size: var(--fs-md); padding: var(--sp-4) var(--sp-10); }
+.ml-arrow { color: var(--ink-2); font-size: var(--fs-sm); white-space: nowrap; }
+.ml-meta { margin: 0 0 var(--sp-8); overflow-wrap: anywhere; }
+.ml-now, .ml-lines, .ml-rows { margin: 0 0 var(--sp-8); }
+.ml-lines, .ml-rows, .ml-parts, .ml-sources { padding-left: var(--sp-16); }
+.ml-rows li, .ml-lines li { margin-bottom: var(--sp-6); }
+.ml-note { margin: 0 0 var(--sp-6); }
+.ml-more summary { cursor: pointer; color: var(--accent); font-size: var(--fs-sm); }
+.ml-more[open] summary { margin-bottom: var(--sp-8); }
+.ml-chart { margin-top: var(--sp-6); }
+.ml-corr { margin: var(--sp-8) 0; }
+.ml-compare input[type="range"] { width: 100%; }
+.ml-dash { margin-bottom: var(--sp-12); }
+@media (min-width: 900px) {
+  .ml-grid { grid-template-columns: 1fr 1fr; }
+  .ml-layers { grid-template-columns: repeat(4, 1fr); }
+}

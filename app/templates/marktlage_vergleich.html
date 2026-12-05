@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Reihen vergleichen{% endblock %}
+{% block heading %}Marktlage · Reihen vergleichen{% endblock %}
+{% block topbar_actions %}<a class="btn sm ghost" href="/marktlage">Zurück</a>{% endblock %}
+{% block content %}
+<p class="hint"><b>{{ T.DISCLAIMER }}</b></p>
+<section class="card ml-compare" id="ml-compare" data-a="{{ a }}" data-b="{{ b }}">
+  <div class="form-grid">
+    <label class="field">Reihe 1<select id="mlc-a">{% for k, label, kind, price in series %}<option value="{{ k }}" {{ 'selected' if k == a }}>{{ label }}</option>{% endfor %}</select></label>
+    <label class="field">Reihe 2<select id="mlc-b">{% for k, label, kind, price in series %}<option value="{{ k }}" {{ 'selected' if k == b }}>{{ label }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="row gap-8 mt-8 wrap">
+    <div class="seg" role="group" aria-label="Darstellung">
+      <button type="button" data-mode="werte" aria-pressed="true">Werte</button>
+      <button type="button" data-mode="100" aria-pressed="false">auf 100 gesetzt</button>
+      <button type="button" data-mode="yoy" aria-pressed="false">Veränderung zum Vorjahr</button>
+    </div>
+    <label class="hint"><input type="checkbox" id="mlc-log"> logarithmische Achse für Preise</label>
+  </div>
+  <label class="field mt-8">Zeitversatz für Reihe 2: <output id="mlc-shift-out">0 Wochen</output>
+    <input type="range" id="mlc-shift" min="-52" max="52" step="1" value="0" aria-describedby="mlc-shift-txt"></label>
+  <p class="hint" id="mlc-shift-txt">Reihe 2 nicht verschoben.</p>
+  <p id="mlc-corr" class="ml-corr" aria-live="polite">Korrelation wird berechnet …</p>
+  <div class="chart tall" id="mlc-chart" role="img" aria-label="Zwei Reihen im Vergleich"></div>
+  <div class="row gap-6 ml-ranges" role="group" aria-label="Zeitraum"><span class="hint">Zeitraum:</span>{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}</div>
+</section>
+<section class="card mt-16" aria-labelledby="mlc-best-h">
+  <div class="card-head"><h2 id="mlc-best-h">Bester Versatz und Stabilität</h2></div>
+  <div id="mlc-best"><p class="hint">Wird berechnet …</p></div>
+  <p class="hint">{{ T.COMPARE_HINT }}</p>
+  <p class="hint">Die Korrelation wird immer auf der Vorjahresveränderung beider Reihen (Wochenbasis) berechnet, nie auf dem Niveau. Positiver Versatz: Reihe 2 wird nach vorn geschoben – hohe Werte bedeuten, dass Reihe 2 Reihe 1 vorausläuft.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/marktlage.js?v={{ version }}"></script>{% endblock %}

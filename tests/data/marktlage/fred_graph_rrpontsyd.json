@@ -1,0 +1,19 @@
+{
+ "status": "true",
+ "chart_series": [
+  {
+   "title": "Overnight Reverse Repurchase Agreements: Treasury Securities Sold by the Federal Reserve in the Temporary Open Market Operations",
+   "frequency": "Daily",
+   "series_objects": {
+    "a": {
+     "series_id": "RRPONTSYD",
+     "title": "Overnight Reverse Repurchase Agreements: Treasury Securities Sold by the Federal Reserve in the Temporary Open Market Operations",
+     "frequency": "Daily",
+     "units": "Billions of US Dollars",
+     "units_short": "Bil. of US $",
+     "last_updated": "2026-12-04 13:02:37-06"
+    }
+   }
+  }
+ ]
+}

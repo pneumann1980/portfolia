@@ -29,6 +29,7 @@ NAV = [
     ("dashboard", "/", "Übersicht", "home"),
     ("positions", "/positions", "Positionen", "list"),
     ("watchlist", "/watchlist", "Watchlist", "eye"),  # 0.115: eine Tabelle – Listen, Beobachtetes, Vorschläge
+    ("marktlage", "/marktlage", "Marktlage", "compass"),  # 0.124: Finanzbedingungen → Liquidität → Konjunktur → Märkte
     ("journal", "/journal", "Buchungen", "book"),
     ("accounts", "/accounts", "Konten", "list"),
     ("plans", "/plans", "Sparpläne", "repeat"),

@@ -50,7 +50,7 @@ für Smartphones (≈390 px) optimiert.
 7. [Berechnungen](#berechnungen)
 8. [Sparpläne](#sparpläne)
 9. [Kurse und Datenquellen](#kurse-und-datenquellen)
-10. [News und YouTube](#news-und-youtube)
+10. [News und YouTube](#news-und-youtube) · [Marktlage](#marktlage)
 11. [Steuern und Haltefristen](#steuern-und-haltefristen)
 12. [Einstellungen, Sicherheit, Backups](#einstellungen-sicherheit-backups)
 13. [Betrieb und Fehlerbehebung](#betrieb-und-fehlerbehebung)
@@ -189,6 +189,7 @@ Zertifizierungsstelle kann die CA als Build-Secret übergeben werden:
 | `ANTHROPIC_API_KEY` | – | optional: KI-Analyse und Tagesbericht über Anthropic Claude (standardmäßig aus) |
 | `GEMINI_API_KEY` | – | optional: dasselbe über Google Gemini (nur Flash-/Flash-Lite, lokale Free-Tier-Grenzen; siehe [News-Intelligence](docs/NEWS_INTELLIGENCE.md)) |
 | `CRYPTOPANIC_API_KEY` | – | optional: Krypto-News-Aggregator |
+| `FRED_API_KEY` | – | optional: Marktlage lädt FRED-Reihen über die offizielle API statt als CSV (ohne Schlüssel voll funktionsfähig) |
 | `AUTH_MODE` | `none` | `none` oder `basic` |
 | `AUTH_USER`, `AUTH_PASSWORD_HASH` | – | Basic-Auth; Hash erzeugen: `docker exec -it portfolia python -m app hash-password` |
 | `LOG_LEVEL` | `INFO` | `DEBUG` … `ERROR` |
@@ -1961,6 +1962,29 @@ und Sparklines aus derselben Ablage (`app/prices/market.py`); Watchlist-Coins la
 mit, Marktkapitalisierung/7 Tage/Sparkline werden höchstens alle 15 Minuten nachgeladen.
 
 ---
+
+## Marktlage
+
+Seit 0.124 zeigt **Marktlage** (Menü zwischen Watchlist und Buchungen), ob das Umfeld für Aktien und Krypto gerade
+Rückenwind oder Gegenwind gibt – entlang der Kette **Finanzbedingungen → Liquidität → Konjunktur → Märkte**. Jede Zahl
+wird in Alltagssprache erklärt: was der Wert bedeutet, was ein Anstieg oder Rückgang bedeuten würde. *Einordnung des
+Marktumfelds – keine Anlageberatung und kein Zeitpunktsignal.* Keine KI, keine Empfehlungen.
+
+* **Kennzahlen:** Finanzbedingungs-Impuls (eigener Index aus Dollar, 10-J.-Rendite, Öl, Kreditaufschlag; Vergleich
+  NFCI), Zinskurve, Netto-Fed-Liquidität, Geldmenge M2 mit „Überschuss-Geld“, Stablecoin-Menge, CFNAI (3-Monats-Schnitt),
+  Trend (200-Tage-Linie) für Nasdaq 100, S&P 500 und Bitcoin mit Mayer Multiple, Abstand zum Allzeithoch (auch für das
+  eigene Portfolio), Marktbreite (RSP/SPY), Stimmung (Krypto Fear & Greed von alternative.me, eigener
+  Aktien-Angst-&-Gier-Index, VIX), langfristiger Trendkanal als Regenbogen, Korrelation von Bitcoin.
+* **Gesamtbild** mit vier Ebenen, einem Satz, „Was das bedeutet“ und „Worauf achten“; **Deine Positionen im Trend**
+  (eingeklappt); **Reihen vergleichen** mit Zeitversatz, Live-Korrelation und Stabilitätsprüfung des besten Versatzes;
+  Infoseite `/marktlage/hilfe`. Alle Charts zoomen gemeinsam.
+* **Quellen:** FRED, Yahoo, alternative.me, DefiLlama, Cboe – kostenlos, Anfragen nur mit Reihen-IDs bzw. Symbolen.
+  Abruf FRED 23:15, Cboe werktags 23:30, übrige 02:30; beim ersten Start einmal die gesamte Historie. FRED-Einheiten
+  werden gegen die Metadaten geprüft (Abweichung → „Reihe fehlerhaft“ statt falscher Zahlen).
+* Zustände wechseln erst nach drei Beobachtungen in Folge (gegen Flackern); veraltete Werte sind gelb markiert. Fällt
+  eine Quelle aus, bleibt die Seite mit den übrigen Kennzahlen benutzbar.
+
+Methodik, Formeln, Schwellen, Annahmen und Grenzen: [docs/MARKTLAGE.md](docs/MARKTLAGE.md).
 
 ## News und YouTube
 
