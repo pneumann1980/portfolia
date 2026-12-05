@@ -481,8 +481,8 @@ def test_lists_can_be_renamed_made_default_and_deleted(c):
 def test_mobile_more_menu_is_generated_from_navigation(c):
     page = c.get("/watchlist").text
     more = page.split('id="more-menu"')[1].split("</div>")[0]
-    assert more.count("<a href=") == 7 and 'href="/watchlist"' in more and ">Watchlist</a>" in more
-    for href in ("/journal", "/accounts", "/plans", "/tax", "/quality", "/settings"):
+    assert more.count("<a href=") == 8 and 'href="/watchlist"' in more and ">Watchlist</a>" in more
+    for href in ("/marktlage", "/journal", "/accounts", "/plans", "/tax", "/quality", "/settings"):  # 0.124: Marktlage
         assert f'href="{href}"' in more, href
     for href in ('href="/"', 'href="/positions"', 'href="/performance"', 'href="/news"', 'href="/discovery"'):
         assert href not in more, href

@@ -373,7 +373,8 @@ class Fetcher:
                 asked += 1
                 try:
                     v = self.cboe_day(d)
-                except HttpError:
+                except HttpError as e:
+                    log.debug("Cboe Put/Call %s nicht abrufbar: %s", d, e)
                     v = None
                 if v is not None:
                     store_points(self.db, "cboe:pc_total", [(d.isoformat(), v)], "cboe")
@@ -402,6 +403,7 @@ class Fetcher:
                 self.guard.success(f"yahoo:marktlage:{sym}", "macro", f"Yahoo {sym}", items=len(bars))
                 res["ok"].append(sym)
             except Exception as e:  # Fehler je Symbol isoliert (yfinance wirft vielfältige Ausnahmen)
+                log.warning("Marktlage: Yahoo %s nicht geladen: %s: %s", sym, type(e).__name__, e)
                 self.guard.failure(f"yahoo:marktlage:{sym}", "macro", f"{type(e).__name__}: {e}"[:300], f"Yahoo {sym}")
                 res["failed"][sym] = str(e)[:200]
         return res
