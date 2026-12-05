@@ -1390,7 +1390,10 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .ml-layer .badge { align-self: flex-start; font-size: var(--fs-md); }
 .ml-layer-name { font-size: var(--fs-sm); color: var(--ink-2); }
 .ml-sentence { font-weight: var(--fw-semi); }
-.ml-ranges { flex-wrap: wrap; align-items: center; margin-top: var(--sp-8); }
+.ml-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin-top: var(--sp-8); }
+/* 0.124.3: Knöpfe bleiben als Gruppe in einer Zeile; bei Platzmangel rückt nur die Beschriftung darüber */
+.ml-range-btns { display: grid; grid-template-columns: repeat(5, auto); gap: var(--sp-4); }
+.ml-range-btns .btn { padding-left: var(--sp-8); padding-right: var(--sp-8); }
 .ml-ranges button[aria-pressed="true"] { background: var(--surface-3); }
 .ml-group-title { font-size: var(--fs-lg); margin: 0 0 var(--sp-8); }
 .ml-grid { display: grid; grid-template-columns: 1fr; gap: var(--gap-block); }

@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import build_app
-from app.marktlage.service import CACHE_KEY, marktlage_service
+from app.marktlage.service import CACHE_KEY, CACHE_VERSION, marktlage_service
 from tests.test_marktlage_web import seed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,3 +76,26 @@ def test_compare_shift_by_dragging_in_the_chart(client):
     assert 'type="range"' not in html and 'data-shift="-1"' in html and 'data-shift="0"' in html
     assert "im Graphen mit Finger oder Maus nach links oder rechts ziehen" in html
     assert 'zr.on("mousedown"' in JS and "convertFromPixel" in JS and "Math.round((t - drag.t0) / WEEK)" in JS
+
+
+def test_old_cache_version_is_recomputed_with_gauges(client):
+    """0.124.3: Cache aus 0.124.1 (ohne Tachos) wird beim ersten Aufruf neu berechnet, nicht weiter angezeigt."""
+    ctx = client.app.state.ctx
+    seed(ctx)
+    svc = marktlage_service(ctx)
+    svc.refresh_cache()
+    old = ctx.db.get_state(CACHE_KEY)
+    old["version"] = 1
+    old["cards"]["stimmung"].pop("gauges", None)
+    ctx.db.set_state(CACHE_KEY, old)
+    html = client.get("/marktlage").text
+    assert 'data-ml-chart="mlgauge"' in html and ctx.db.get_state(CACHE_KEY)["version"] == CACHE_VERSION
+
+
+def test_range_buttons_grouped():
+    """0.124.3: Zeitraum-Knöpfe als feste Gruppe – „Max“ bricht nicht allein in die nächste Zeile."""
+    root = Path(__file__).resolve().parent.parent
+    for tpl in ("marktlage.html", "marktlage_vergleich.html"):
+        assert '<span class="ml-range-btns">' in (root / "app/templates" / tpl).read_text(encoding="utf-8")
+    assert ".ml-range-btns { display: grid; grid-template-columns: repeat(5, auto);" in (
+        root / "app/static/css/app.css").read_text(encoding="utf-8")

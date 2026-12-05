@@ -25,8 +25,8 @@
   {% if o.crypto %}<p class="hint">{{ o.crypto }}</p>{% endif %}
   <p><b>Was das bedeutet:</b> {{ o.meaning }}</p>
   <p><b>Worauf achten:</b> {{ o.watch }}</p>
-  <div class="row gap-6 ml-ranges" role="group" aria-label="Zeitraum aller Charts">
-    <span class="hint">Zeitraum aller Charts:</span>{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}
+  <div class="ml-ranges" role="group" aria-label="Zeitraum aller Charts">
+    <span class="hint">Zeitraum aller Charts:</span><span class="ml-range-btns">{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}</span>
   </div>
 </section>
 

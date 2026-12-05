@@ -231,3 +231,10 @@ sie vorweg, ist die Korrelation dort hoch).
   flüssig bleibt.
 * Grenze: Ziehen zum Verschieben und Zeitraum-Gesten liegen auf derselben Fläche; im Vergleich verschiebt Ziehen den
   Versatz, der Zeitraum wird dort mit Mausrad/zwei Fingern oder der Schnellwahl geändert.
+
+## 0.124.3 – Korrekturen
+
+* Tachos fehlten nach dem Update auf 0.124.2, bis der nächste Abruf den Cache neu schrieb: Cache-Version erhöht
+  (`CACHE_VERSION = 2`), ein älterer Cache wird beim ersten Seitenaufruf einmal neu berechnet.
+  Regel: Ändert sich der Inhalt der Karten im Cache, wird die Cache-Version erhöht.
+* Zeitraum-Knöpfe stehen als feste Gruppe in einer Zeile; auf schmalen Bildschirmen rückt nur die Beschriftung darüber.
