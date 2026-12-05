@@ -323,7 +323,7 @@ class PlanService:
 
     def _refresh_manual(self, today: date) -> None:
         """Anzeige angelegter Pläne: Ausführungen, letzter/nächster Termin, läuft/beendet (Ende erreicht)."""
-        for row in self.db.q("SELECT * FROM plan WHERE origin='manual'"):
+        for row in self.db.q("SELECT * FROM plan WHERE origin='manual' AND status!='deleted'"):
             done = self.db.q1("SELECT COUNT(*) AS n, MAX(due_date) AS last FROM tx_estimate WHERE plan_key=? "
                               "AND status IN ('estimated','confirmed','superseded')", (row["key"],))
             nxt = manual_dates(row, today + timedelta(days=400))
@@ -557,8 +557,12 @@ class PlanService:
 
     def delete_manual(self, key: str, with_confirmed: bool = False) -> bool:
         """Angelegten Plan löschen: offene Schätzungen entfallen; freigegebene bleiben als Buchungen, außer
-        ``with_confirmed`` (dann verworfen – im Verlauf sichtbar). Erkannte Pläne lassen sich nur deaktivieren."""
-        row = self.db.q1("SELECT * FROM plan WHERE key=? AND origin='manual'", (key,))
+        ``with_confirmed`` (dann verworfen – im Verlauf sichtbar). Erkannte Pläne lassen sich nur deaktivieren.
+
+        Bleiben freigegebene Buchungen, wird der Plan nur ausgeblendet (Status ``deleted``, 0.124.1): Der
+        Import-Abgleich behandelt sie dann weiter als Ergänzung (nie „fehlt im Import“) und die Erkennung macht aus
+        ihnen keinen neuen Plan. Ohne verbleibende Buchungen wird die Zeile entfernt."""
+        row = self.db.q1("SELECT * FROM plan WHERE key=? AND origin='manual' AND status!='deleted'", (key,))
         if row is None:
             return False
         stamp = iso(datetime.now(UTC))
@@ -567,7 +571,13 @@ class PlanService:
             if with_confirmed:
                 c.execute("UPDATE tx_estimate SET status='dismissed', note='Sparplan gelöscht', updated_at=? "
                           "WHERE plan_key=? AND status='confirmed'", (stamp, key))
-            c.execute("DELETE FROM plan WHERE id=?", (row["id"],))
+            kept = c.execute("SELECT COUNT(*) FROM tx_estimate WHERE plan_key=? AND status='confirmed'",
+                             (key,)).fetchone()[0]
+            if kept:
+                c.execute("UPDATE plan SET status='deleted', enabled=0, next_due=NULL, updated_at=? WHERE id=?",
+                          (stamp, row["id"]))
+            else:
+                c.execute("DELETE FROM plan WHERE id=?", (row["id"],))
         self.ctx.invalidate_overlay()
         return True
 
@@ -604,7 +614,8 @@ class PlanService:
     # -- Anzeige & Export -------------------------------------------------------------------------------
     def plans(self) -> list[dict[str, Any]]:
         out = []
-        for r in self.db.q("SELECT * FROM plan ORDER BY status='ended', status='paused', account, asset_id"):
+        for r in self.db.q("SELECT * FROM plan WHERE status!='deleted' "  # gelöschte angelegte Pläne (0.124.1)
+                           "ORDER BY status='ended', status='paused', account, asset_id"):
             d = dict(r)
             days = [int(x) for x in (r["days_json"] or "[]").strip("[]").split(",") if x.strip()]
             if r["freq"] in ("weekly", "biweekly") and r["weekday"] is not None:

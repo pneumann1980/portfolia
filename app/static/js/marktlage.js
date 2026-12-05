@@ -5,9 +5,8 @@
   var PC = window.PortfoliaCharts;
   if (!PC) return;
   var U = PC.util;
-  var GROUP = "marktlage";
-  var charts = [];  // {inst, xmax}
-  var connected = false;
+  var charts = [];  // {inst, xmin, xmax} – gekoppelt nach Datum (0.124.1), nicht nach Prozent wie echarts.connect
+  var syncing = false;
   var NF = function (dec) { return new Intl.NumberFormat("de-DE", { minimumFractionDigits: dec, maximumFractionDigits: dec }); };
   var narrow = function (el) { return el.clientWidth < 480; };
 
@@ -25,11 +24,38 @@
     return fmt(v, a >= 100 ? 0 : 2);
   }
   function colors(t) { return [t.s1, t.s2, t.s3, t.s4]; }
-  function register(inst, xmax) {
-    inst.group = GROUP;
-    charts = charts.filter(function (c) { return !c.inst.isDisposed(); });
-    if (!charts.some(function (c) { return c.inst === inst; })) charts.push({ inst: inst, xmax: xmax });
-    if (!connected && window.echarts) { window.echarts.connect(GROUP); connected = true; }
+  function firstDate(series) {
+    var m = Infinity;
+    series.forEach(function (s) { var d = s.data && s.data.length ? Date.parse(s.data[0][0]) : Infinity; if (d < m) m = d; });
+    return m;
+  }
+  // Sichtbaren Zeitraum eines Charts in Datumswerten (x-Achse ist auf den Datenbereich festgelegt → Prozent exakt).
+  function visible(c) {
+    var dz = (c.inst.getOption().dataZoom || [])[0] || {};
+    if (dz.startValue !== undefined && dz.startValue !== null && dz.endValue !== undefined && dz.endValue !== null) {
+      return [+dz.startValue, +dz.endValue];
+    }
+    var span = c.xmax - c.xmin;
+    return [c.xmin + span * (dz.start || 0) / 100, c.xmin + span * (dz.end === undefined ? 100 : dz.end) / 100];
+  }
+  function applyRange(c, from, to) {
+    var a = Math.max(from, c.xmin), b = Math.min(to, c.xmax);
+    if (a >= b) { a = c.xmin; b = c.xmax; }  // Zeitraum liegt außerhalb dieser Reihe: ganz zeigen
+    c.inst.dispatchAction({ type: "dataZoom", startValue: a, endValue: b });
+  }
+  function syncFrom(src) {
+    if (syncing) return;
+    var r = visible(src);
+    syncing = true;
+    try { charts.forEach(function (c) { if (c !== src && !c.inst.isDisposed()) applyRange(c, r[0], r[1]); }); }
+    finally { syncing = false; }
+  }
+  function register(inst, xmin, xmax) {
+    charts = charts.filter(function (c) { return !c.inst.isDisposed() && c.inst !== inst; });
+    var entry = { inst: inst, xmin: xmin, xmax: xmax };
+    charts.push(entry);
+    inst.off("datazoom");
+    inst.on("datazoom", function () { syncFrom(entry); });
   }
   function zoom(el) {
     return [{ type: "inside", filterMode: "none" },
@@ -63,7 +89,8 @@
       animation: false,
       legend: series.length > 1 ? { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: t.ink2, fontSize: 11 } } : undefined,
       grid: { left: 8, right: 12, top: series.length > 1 ? 28 : 10, bottom: 30, containLabel: true },
-      xAxis: Object.assign({ type: "time" }, U.axisCommon(t), { splitLine: { show: false } }),
+      xAxis: Object.assign({ type: "time", min: firstDate(d.series), max: lastDate(d.series) }, U.axisCommon(t),
+        { splitLine: { show: false } }),
       yAxis: Object.assign({ type: d.log ? "log" : "value", scale: true, min: d.min, max: d.max }, U.axisCommon(t),
         { axisLabel: { color: t.muted, fontSize: 11, formatter: function (v) { return compact(v); } } }),
       tooltip: Object.assign(U.tooltipBase(t), { trigger: "axis", triggerOn: narrow(el) ? "click" : "mousemove|click",
@@ -71,7 +98,7 @@
       dataZoom: zoom(el),
       series: series,
     }, true);
-    register(inst, lastDate(d.series || []));
+    register(inst, firstDate(d.series), lastDate(d.series));
   }
 
   // -- Regenbogen (Trendkanal) -------------------------------------------------------------------
@@ -102,7 +129,8 @@
       legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: t.ink2, fontSize: 10 },
                 data: d.labels.concat(["Kurs"]) },
       grid: { left: 8, right: 12, top: narrow(el) ? 48 : 28, bottom: 30, containLabel: true },
-      xAxis: Object.assign({ type: "time" }, U.axisCommon(t), { splitLine: { show: false } }),
+      xAxis: Object.assign({ type: "time", min: Date.parse(d.price[0][0]), max: Date.parse(d.price[d.price.length - 1][0]) },
+        U.axisCommon(t), { splitLine: { show: false } }),
       yAxis: Object.assign({ type: "value", interval: 1, min: function (v) { return Math.floor(v.min); },
                              max: function (v) { return Math.ceil(v.max); } }, U.axisCommon(t),
         { axisLabel: { color: t.muted, fontSize: 11, formatter: function (v) { return compact(Math.pow(10, v)); } } }),
@@ -115,7 +143,7 @@
       dataZoom: zoom(el),
       series: series,
     }, true);
-    register(inst, Date.parse(d.price[d.price.length - 1][0]));
+    register(inst, Date.parse(d.price[0][0]), Date.parse(d.price[d.price.length - 1][0]));
   }
 
   PC.register("ml", ml);
@@ -128,11 +156,15 @@
     if (!btn) return;
     var y = years(btn.dataset.mlRange);
     document.querySelectorAll("[data-ml-range]").forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
-    charts.forEach(function (c) {
-      if (c.inst.isDisposed()) return;
-      if (!y) { c.inst.dispatchAction({ type: "dataZoom", start: 0, end: 100 }); return; }
-      c.inst.dispatchAction({ type: "dataZoom", startValue: c.xmax - y * 365.25 * 864e5, endValue: c.xmax });
-    });
+    var end = Math.max.apply(null, charts.map(function (c) { return c.xmax; }).concat([0]));
+    syncing = true;
+    try {
+      charts.forEach(function (c) {
+        if (c.inst.isDisposed()) return;
+        if (!y) { c.inst.dispatchAction({ type: "dataZoom", start: 0, end: 100 }); return; }
+        applyRange(c, end - y * 365.25 * 864e5, end);
+      });
+    } finally { syncing = false; }
     if (compare.inst && !compare.inst.isDisposed()) {
       if (!y) compare.inst.dispatchAction({ type: "dataZoom", start: 0, end: 100 });
       else compare.inst.dispatchAction({ type: "dataZoom", startValue: compare.xmax - y * 365.25 * 864e5, endValue: compare.xmax });

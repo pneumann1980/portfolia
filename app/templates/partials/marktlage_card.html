@@ -18,7 +18,7 @@
       {% if c.arrow %}<span class="ml-arrow" title="Richtung über 3 Monate: {{ c.direction }}" aria-label="Richtung: {{ c.direction }}">{{ c.arrow }} {{ c.direction }}</span>{% endif %}
       {% if c.pending %}<span class="hint" title="Ein Zustandswechsel gilt erst, wenn die neue Stufe an drei Beobachtungen in Folge gilt.">(Wechsel noch unbestätigt)</span>{% endif %}</p>
     <p class="ml-meta hint">{% if c.value_text %}<b class="mono">{{ c.value_text }}</b> · {% endif %}{% if c.date %}Stand {{ c.date|date_de }}{% endif %}{% if c.source %} · Quelle: {{ c.source }}{% endif %}
-      {% if c.stale %}<span class="badge warn">veraltet – letzter Wert vom {{ c.date|date_de }}</span>{% endif %}</p>
+      {% if c.stale %}<span class="badge warn">veraltet – letzter Wert vom {{ (c.stale_date or c.date)|date_de }}</span>{% endif %}</p>
     {% if c.rows and c.key in ('trend', 'stimmung', 'kanal', 'korrelation', 'ath') %}
       <ul class="ml-rows">{% for r in c.rows %}<li>{% if r.stage %}<span class="badge {{ tone_cls(r.stage.tone) }}">{{ r.stage.word }}</span> {% endif %}{{ r.text }}
         {% if r.source %} <span class="hint">{{ r.source }}</span>{% endif %}{% if r.mixed %} <span class="badge warn">{{ r.mixed }}</span>{% endif %}

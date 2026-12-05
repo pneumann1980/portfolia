@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from app.main import build_app
 from app.marktlage import texts as T
 from app.marktlage.service import CACHE_KEY, COMPARE, marktlage_service
-from app.marktlage.sources import YAHOO, published_for, store_points
+from app.marktlage.sources import YAHOO, published_for, series_key, store_points
 from app.prices.models import Bar
 from app.util.timeutil import today_local
 
@@ -67,7 +67,7 @@ def seed(ctx) -> None:
         vals = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(days))))
         if sym in ("^VIX", "^VIX3M"):
             vals = 18 + 6 * np.sin(np.arange(len(days)) / 40) + (1 if sym == "^VIX3M" else 0)
-        ctx.store.upsert_daily(f"yahoo:{sym}", [Bar(date=d, close=float(v)) for d, v in zip(days, vals, strict=True)],
+        ctx.store.upsert_daily(series_key(sym), [Bar(date=d, close=float(v)) for d, v in zip(days, vals, strict=True)],
                                "yahoo", "USD")
 
 

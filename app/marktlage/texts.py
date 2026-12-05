@@ -377,6 +377,8 @@ WATCH = {
     "none": "Es fehlen Daten, um eine nächste Wende zu benennen.",
 }
 STALE = "veraltet – letzter Wert vom {datum}"
+PENDING = ("Die angezeigte Stufe bleibt „{alt}“, bis „{neu}“ an drei Beobachtungen in Folge gilt (Schutz gegen "
+           "Flackern).")
 MISSING = "Quelle derzeit nicht verfügbar – {fehler}"
 BAD_SERIES = "Reihe fehlerhaft (Einheit weicht ab) – es wird nicht gerechnet."
 

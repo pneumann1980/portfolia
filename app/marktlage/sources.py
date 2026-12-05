@@ -52,6 +52,11 @@ FRED: dict[str, FredSeries] = {s.id: s for s in (
 )}
 # Start des Langzeit-Abrufs: Yahoo liefert für Bitcoin bei einem Start vor Datenbeginn (17.09.2014) nur 30 Tage
 FULL_START = {"BTC-USD": date(2014, 9, 1)}
+def series_key(sym: str) -> str:
+    """Kursreihe eines Marktlage-Symbols in ``price_daily`` – eigener Name, nie die Reihe einer Position (0.124.1)."""
+    return f"marktlage:{sym}"
+
+
 YAHOO = ("^NDX", "^GSPC", "BTC-USD", "GC=F", "DX-Y.NYB", "^VIX", "^VIX3M", "SPY", "TLT", "HYG", "IEF", "RSP")
 FNG_URL = "https://api.alternative.me/fng/?limit=0"
 STABLE_URL = "https://stablecoins.llama.fi/stablecoincharts/all"
@@ -150,7 +155,11 @@ def parse_fng(obj: dict[str, Any]) -> tuple[list[tuple[str, float]], dict[str, s
     """alternative.me: ``[(Datum, Wert)]`` und Einstufung je Datum (deutsch)."""
     vals: list[tuple[str, float]] = []
     cls: dict[str, str] = {}
+    if not isinstance(obj, dict):
+        raise ValueError("unerwartete Antwort (kein Objekt)")
     for o in obj.get("data") or []:
+        if not isinstance(o, dict):
+            continue
         try:
             d = datetime.fromtimestamp(int(o["timestamp"]), UTC).date().isoformat()
             vals.append((d, float(o["value"])))
@@ -164,7 +173,11 @@ def parse_fng(obj: dict[str, Any]) -> tuple[list[tuple[str, float]], dict[str, s
 def parse_stablecoins(obj: Any) -> list[tuple[str, float]]:
     """DefiLlama ``stablecoincharts/all``: Summe der an den US-Dollar gekoppelten Stablecoins je Tag (USD)."""
     out = []
-    for o in obj if isinstance(obj, list) else []:
+    if not isinstance(obj, list):
+        raise ValueError("unerwartete Antwort (keine Liste)")
+    for o in obj:
+        if not isinstance(o, dict):
+            continue
         try:
             d = datetime.fromtimestamp(int(o["date"]), UTC).date().isoformat()
             v = float((o.get("totalCirculatingUSD") or {})["peggedUSD"])
@@ -176,15 +189,29 @@ def parse_stablecoins(obj: Any) -> list[tuple[str, float]]:
 
 
 _PC_RE = re.compile(r'TOTAL PUT/CALL RATIO\\?"\s*,\s*\\?"value\\?"\s*:\s*\\?"([0-9]+(?:\.[0-9]+)?)')
+_SEL_RE = re.compile(r'selectedDate\\?"\s*:\s*\\?"(\d{4}-\d{2}-\d{2})')
+_PREV_RE = re.compile(r'prevTradingDay\\?"\s*:\s*\\?"(\d{4}-\d{2}-\d{2})')
+_EMPTY_RE = re.compile(r'optionsData\\?"\s*:\s*null')
+
+
+@dataclass(frozen=True)
+class CboeDay:
+    value: float | None  # Total Put/Call; None = für den Tag keine Daten (Feiertag, noch nicht veröffentlicht)
+    selected: str | None  # Datum, für das die Seite Werte zeigt
+    prev_trading: str | None  # letzter Handelstag mit Daten laut Seite
+    empty: bool  # Seite meldet ausdrücklich „keine Daten“ (kein Fehler)
+
+
+def parse_cboe_page(html: str) -> CboeDay:
+    m, sel, prev = _PC_RE.search(html), _SEL_RE.search(html), _PREV_RE.search(html)
+    v = float(m.group(1)) if m else None
+    return CboeDay(v if v is not None and 0.05 < v < 10 else None, sel.group(1) if sel else None,
+                   prev.group(1) if prev else None, bool(_EMPTY_RE.search(html)))
 
 
 def parse_cboe_daily(html: str) -> float | None:
     """Total Put/Call aus der Cboe-Tagesstatistik (eingebettete Seitendaten); ``None``, wenn nicht gefunden."""
-    m = _PC_RE.search(html)
-    if not m:
-        return None
-    v = float(m.group(1))
-    return v if 0.05 < v < 10 else None
+    return parse_cboe_page(html).value
 
 
 def parse_cboe_archive(text: str) -> list[tuple[str, float]]:
@@ -299,7 +326,7 @@ class Fetcher:
                 self.db.set_state(f"marktlage.bad.{src}", str(e))
                 self.guard.failure(src, "macro", f"Einheit abweichend: {e}", f"FRED {sid}")
                 res["failed"][sid] = str(e)
-            except (HttpError, ValueError, KeyError) as e:
+            except (HttpError, ValueError, KeyError, TypeError) as e:
                 self.guard.failure(src, "macro", f"{type(e).__name__}: {e}"[:300], f"FRED {sid}")
                 res["failed"][sid] = str(e)[:200]
         return res
@@ -314,7 +341,7 @@ class Fetcher:
                 self.db.set_state("marktlage.fng_class", {"date": last, "class": cls[last]})
             self.guard.success("alternative.me:fng", "macro", "alternative.me Crypto Fear & Greed", items=n)
             return n
-        except (HttpError, ValueError) as e:
+        except (HttpError, ValueError, TypeError, KeyError) as e:
             self.guard.failure("alternative.me:fng", "macro", f"{type(e).__name__}: {e}"[:300],
                                "alternative.me Crypto Fear & Greed")
             return 0
@@ -325,27 +352,46 @@ class Fetcher:
             n = store_points(self.db, "stable:usd", pts, "defillama")
             self.guard.success("defillama:stablecoins", "macro", "DefiLlama Stablecoins", items=n)
             return n
-        except (HttpError, ValueError) as e:
+        except (HttpError, ValueError, TypeError, KeyError) as e:
             self.guard.failure("defillama:stablecoins", "macro", f"{type(e).__name__}: {e}"[:300],
                                "DefiLlama Stablecoins")
             return 0
 
     # -- Cboe --------------------------------------------------------------------------------------
     def cboe_day(self, d: date) -> float | None:
-        html = self._get(CBOE_DAILY.format(d=d.isoformat()), headers={"Accept": "text/html"}).text
-        return parse_cboe_daily(html)
+        """Wert genau für den Tag ``d`` – nur wenn die Seite ihn für dieses Datum zeigt (sonst ``None``)."""
+        page = parse_cboe_page(self._get(CBOE_DAILY.format(d=d.isoformat()), headers={"Accept": "text/html"}).text)
+        if page.value is None or (page.selected and page.selected != d.isoformat()):
+            return None
+        return page.value
 
     def cboe_today(self) -> float | None:
+        """Wert des letzten Handelstags. An Feiertagen oder vor der Veröffentlichung meldet die Seite „keine Daten“
+        und den letzten Handelstag mit Daten – dann wird dieser geladen (falls noch nicht gespeichert), ohne
+        Fehlerstatus. Gespeichert wird nur unter dem Datum, für das die Seite die Werte ausweist."""
         d = today_local()
         while d.weekday() >= 5:
             d -= timedelta(days=1)
         try:
-            v = self.cboe_day(d)
-            if v is None:
+            page = parse_cboe_page(self._get(CBOE_DAILY.format(d=d.isoformat()), headers={"Accept": "text/html"}).text)
+            if page.value is None and page.empty and page.prev_trading and page.prev_trading < d.isoformat():
+                prev = date.fromisoformat(page.prev_trading)
+                if last_date(self.db, "cboe:pc_total") == prev:
+                    self.guard.success("cboe:putcall", "macro", "Cboe Put/Call", items=0)
+                    return None
+                d = prev
+                page = parse_cboe_page(self._get(CBOE_DAILY.format(d=d.isoformat()),
+                                                 headers={"Accept": "text/html"}).text)
+            if page.value is None:
+                if page.empty:  # kein Handelstag bzw. noch keine Daten – kein Fehler
+                    self.guard.success("cboe:putcall", "macro", "Cboe Put/Call", items=0)
+                    return None
                 raise ValueError("Put/Call-Verhältnis auf der Seite nicht gefunden")
-            store_points(self.db, "cboe:pc_total", [(d.isoformat(), v)], "cboe")
+            if page.selected and page.selected != d.isoformat():
+                raise ValueError(f"Seite zeigt {page.selected} statt {d.isoformat()}")
+            store_points(self.db, "cboe:pc_total", [(d.isoformat(), page.value)], "cboe")
             self.guard.success("cboe:putcall", "macro", "Cboe Put/Call", items=1)
-            return v
+            return page.value
         except (HttpError, ValueError) as e:
             self.guard.failure("cboe:putcall", "macro", f"{type(e).__name__}: {e}"[:300], "Cboe Put/Call")
             return None
@@ -385,7 +431,7 @@ class Fetcher:
 
     # -- Yahoo -------------------------------------------------------------------------------------
     def yahoo(self, full: bool = False) -> dict[str, Any]:
-        """Tagesschlüsse der Marktlage-Symbole in die Kursablage (``yahoo:<Symbol>``); ``full`` = gesamte Historie."""
+        """Tagesschlüsse der Marktlage-Symbole in die Kursablage (``marktlage:<Symbol>``); ``full`` = alles."""
         prov = getattr(self.ctx.prices, "yahoo", None)
         res: dict[str, Any] = {"ok": [], "failed": {}}
         if prov is None:
@@ -393,7 +439,7 @@ class Fetcher:
         store = self.ctx.store
         today = today_local()
         for sym in YAHOO:
-            series = f"yahoo:{sym}"
+            series = series_key(sym)
             try:
                 last = store.last_daily(series)
                 start = FULL_START.get(sym, date(1970, 1, 1)) if full or last is None else \
