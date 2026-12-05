@@ -73,10 +73,20 @@ def test_outgoing_requests_contain_no_portfolio_data(config, monkeypatch):
 
         source_service(ctx).run(force=True)  # Kursquellen-Suche: nur Katalog und Kandidaten-IDs
         c.get("/asset/BTC")  # löst ggf. Info-Abruf aus
+        from app.marktlage.sources import Fetcher  # 0.124: Marktlage – nur Reihen-IDs und Symbole
+
+        ml = Fetcher(ctx)
+        ml.fred(force=True)
+        ml.fng()
+        ml.stablecoins()
+        ml.cboe_today()
+        ml.yahoo(full=True)
         pf = ctx.portfolio()
         led = ctx.ledger()
     assert captured, "keine externen Anfragen abgefangen"
     assert yahoo_args, "keine Yahoo-Aufrufe abgefangen"
+    assert any("fred.stlouisfed.org" in r for r in captured) and any("alternative.me" in r for r in captured)
+    assert any("BTC-USD" in a for a in yahoo_args)  # Marktlage-Symbole laufen über dieselbe abgefangene Yahoo-Schicht
     forbidden = set()
     for acc in pf.all_accounts():
         forbidden |= {acc, quote(acc), quote_plus(acc)}

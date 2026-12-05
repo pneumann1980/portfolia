@@ -1399,6 +1399,20 @@ ALTER TABLE plan ADD COLUMN origin TEXT NOT NULL DEFAULT 'detected';
 ALTER TABLE plan ADD COLUMN start_date TEXT;
 ALTER TABLE plan ADD COLUMN end_date TEXT;
 """),
+    (50, """
+-- 0.124: Marktlage – öffentliche Makro- und Stimmungsreihen (FRED, alternative.me, DefiLlama, Cboe). ``published``:
+-- ab wann der Wert bekannt war (Point-in-time, z. B. BIP ≈ 30 Tage nach Quartalsende). Yahoo-Reihen liegen in
+-- price_daily. Enthält nur öffentliche Daten, nie Bestände.
+CREATE TABLE IF NOT EXISTS macro_series (
+  series     TEXT NOT NULL,
+  date       TEXT NOT NULL,
+  value      REAL NOT NULL,
+  published  TEXT,
+  source     TEXT NOT NULL,
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (series, date)
+) WITHOUT ROWID;
+"""),
 ]
 
 

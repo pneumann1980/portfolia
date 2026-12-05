@@ -28,7 +28,7 @@ class Scheduler:
         # „default“ (verspätete Läufe werden nach ``misfire_grace_time`` verworfen); „interactive“: kurze, vom Nutzer
         # ausgelöste Jobs (z. B. Tagesbericht) warten nicht hinter dem Import; „wave“: manuelle News-Welle, einzeln
         # „discovery“: lange Research-Läufe (Screening, KI-Discovery) einzeln, ohne Kurse/News zu verdrängen
-        self.pool_sizes = {"default": 3, "news": 2, "interactive": 2, "wave": 1, "discovery": 1}
+        self.pool_sizes = {"default": 3, "news": 2, "interactive": 2, "wave": 1, "discovery": 1, "marktlage": 1}
         self.missed: dict[str, int] = {}  # verpasste/übersprungene Läufe seit Start (je Job)
         self.sched = BackgroundScheduler(
             timezone=tz,

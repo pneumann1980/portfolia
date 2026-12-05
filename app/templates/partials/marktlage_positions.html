@@ -1,0 +1,15 @@
+{# Eigene Positionen im Trend (ohne Ampelfarben, ohne Bezug zu Makrodaten) und Abstand des Portfolios zum Allzeithoch. #}
+<div id="ml-pf-dd">{% if dd %}<p class="mt-8"><b>Dein Portfolio:</b> {{ dd.text }} <span class="hint">(zeitgewichtet, ohne Ein- und Auszahlungen)</span></p>
+  <script type="application/json" id="mlc-pf-dd">{{ dd.chart|tojson }}</script>
+  <div class="chart short ml-chart" data-chart="ml" data-inline="mlc-pf-dd" role="img" aria-label="Portfolio unter dem Hoch"></div>{% endif %}</div>
+<div id="ml-pf-rows">
+<p class="hint">{{ T.POSITIONS_INTRO }}</p>
+{% if rows %}
+<div class="table-wrap"><table class="compact">
+  <thead><tr><th>Position</th><th class="num">Gewicht</th><th class="num">Abstand zur 200-Tage-Linie</th><th>Trend</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.name }}</td><td class="num">{{ r.weight|pct(1, false) if r.weight is not none else '–' }}</td>
+    <td class="num">{{ r.distance_text or '–' }}</td><td>{{ r.trend }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if not alle %}<button class="btn sm ghost mt-8" hx-get="/marktlage/positionen?alle=1" hx-target="closest div[hx-get]" hx-swap="innerHTML">Alle anzeigen</button>{% endif %}
+{% else %}<p class="hint">Keine Positionen.</p>{% endif %}
+</div>

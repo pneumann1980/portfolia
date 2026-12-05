@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Marktlage erklärt{% endblock %}
+{% block heading %}Marktlage · so wird gerechnet{% endblock %}
+{% block topbar_actions %}<a class="btn sm ghost" href="/marktlage">Zurück</a>{% endblock %}
+{% block content %}
+<p class="hint"><b>{{ T.DISCLAIMER }}</b></p>
+{% set order = [('kette', 'Die Kette'), ('impuls', T.TITLE.impuls), ('kurve', T.TITLE.kurve), ('netto', T.TITLE.netto), ('m2', T.TITLE.m2), ('stable', T.TITLE.stable), ('cfnai', T.TITLE.cfnai), ('trend', T.TITLE.trend), ('breite', T.TITLE.breite), ('stimmung', T.TITLE.stimmung), ('kanal', T.TITLE.kanal), ('korrelation', T.TITLE.korrelation), ('vergleich', 'Reihen vergleichen')] %}
+{% for k, title in order %}
+<section class="card mt-16" id="hilfe-{{ k }}"><h2>{{ title }}</h2><p>{{ T.HELP[k] }}</p></section>
+{% endfor %}
+<p class="hint mt-16">Quellen: FRED (Federal Reserve Bank of St. Louis), Yahoo Finance, alternative.me (Crypto Fear &amp; Greed), DefiLlama (Stablecoins), Cboe (Put/Call-Verhältnis). Methodik ausführlich in <code>docs/MARKTLAGE.md</code>.</p>
+{% endblock %}

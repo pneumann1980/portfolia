@@ -50,10 +50,12 @@ class Secrets:
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None
     cryptopanic_api_key: str | None = None
+    fred_api_key: str | None = None  # 0.124: optional – ohne Schlüssel lädt die Marktlage FRED-Reihen als CSV
 
     def values(self) -> list[str]:
         return [v for v in (self.coingecko_api_key, self.finnhub_api_key, self.youtube_api_key,
-                            self.anthropic_api_key, self.gemini_api_key, self.cryptopanic_api_key) if v]
+                            self.anthropic_api_key, self.gemini_api_key, self.cryptopanic_api_key,
+                            self.fred_api_key) if v]
 
     def status(self) -> dict[str, bool]:
         """Nur 'gesetzt' / 'nicht gesetzt' – niemals den Wert."""
@@ -64,6 +66,7 @@ class Secrets:
             "ANTHROPIC_API_KEY": bool(self.anthropic_api_key),
             "GEMINI_API_KEY": bool(self.gemini_api_key),
             "CRYPTOPANIC_API_KEY": bool(self.cryptopanic_api_key),
+            "FRED_API_KEY": bool(self.fred_api_key),
         }
 
 
@@ -178,6 +181,7 @@ class Config:
                 anthropic_api_key=_env("ANTHROPIC_API_KEY"),
                 gemini_api_key=_env("GEMINI_API_KEY"),
                 cryptopanic_api_key=_env("CRYPTOPANIC_API_KEY"),
+                fred_api_key=_env("FRED_API_KEY"),
             ),
             fx_frankfurter_url=_env("FX_FRANKFURTER_URL", cls.fx_frankfurter_url) or cls.fx_frankfurter_url,
             export_path=Path(v) if (v := _env("EXPORT_DIR")) else None,
