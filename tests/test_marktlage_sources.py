@@ -58,7 +58,8 @@ def test_parse_fng_with_german_classes():
 def test_parse_stablecoins_usd_only():
     pts = S.parse_stablecoins(json.loads(_read("stablecoins.json")))
     assert len(pts) == 3 and pts[-1][1] == pytest.approx(278887668134.73)  # nur peggedUSD, fehlerhafte Zeile weg
-    assert S.parse_stablecoins({"not": "a list"}) == []
+    with pytest.raises(ValueError):  # 0.124.1: unerwartete Antwortform ist ein Quellenfehler
+        S.parse_stablecoins({"not": "a list"})
 
 
 def test_parse_cboe_daily_and_archive():
@@ -143,7 +144,9 @@ def test_fetch_with_api_key_uses_official_api(ctx):
     assert ctx.db.scalar("SELECT value FROM macro_series WHERE series='fred:DGS10'") == 4.12
 
 
-def test_other_sources_isolated_failures(ctx):
+def test_other_sources_isolated_failures(ctx, monkeypatch):
+    monkeypatch.setattr(S, "today_local", lambda: date(2026, 12, 5))  # Samstag → Freitag 04.12. (Beispielseite)
+
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.host == "api.alternative.me":
             return httpx.Response(200, text=_read("fng.json"))

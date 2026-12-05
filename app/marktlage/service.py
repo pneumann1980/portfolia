@@ -16,7 +16,7 @@ from typing import Any
 from app.marktlage import calc as C
 from app.marktlage import texts as T
 from app.marktlage.phrases import betrag, date_de, num, rang, rekord, treiber
-from app.marktlage.sources import FRED, YAHOO
+from app.marktlage.sources import FRED, YAHOO, series_key
 from app.util.timeutil import iso, today_local
 
 log = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ class Data:
         return C.to_series(self.db.q("SELECT date, value FROM macro_series WHERE series=? ORDER BY date", (series,)))
 
     def yahoo(self, sym: str) -> C.Series:
-        return C.to_series([(d, v) for d, v, _ in self.ctx.store.daily_closes(f"yahoo:{sym}")])
+        return C.to_series([(d, v) for d, v, _ in self.ctx.store.daily_closes(series_key(sym))])
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -92,6 +92,14 @@ def held(raw: list[C.Stage], current: C.Stage) -> tuple[C.Stage, bool]:
     key = C.hysteresis([s.key for s in raw])
     shown = by_key.get(key or current.key, current)
     return shown, shown.key != current.key
+
+
+def _pend(shown: C.Stage, current: C.Stage) -> str:
+    """Hinweis, wenn der Satz (aktueller Wert) schon eine neue Stufe beschreibt, die gezeigte Stufe aber noch die alte
+    ist (Hysterese) – so widerspricht der Klartext nie der Zahl (0.124.1)."""
+    if shown.key == current.key:
+        return ""
+    return _fill(T.PENDING, alt=shown.word, neu=current.word)
 
 
 def arrow(direction: str) -> str:
@@ -153,7 +161,8 @@ def card_impulse(data: Data, today: date) -> dict[str, Any]:
                     source=SOURCE["fred"])
     d, v = s[-1]
     raw = [C.stage_impulse(x) for _, x in s[-30:]]
-    st, pending = held(raw, C.stage_impulse(v))
+    cur = C.stage_impulse(v)
+    st, pending = held(raw, cur)
     direction = C.direction(s, d, 91, 0.1)
     lines: list[str] = []
     tre: list[tuple[str, float, str]] = []
@@ -167,7 +176,8 @@ def card_impulse(data: Data, today: date) -> dict[str, Any]:
         lines.append(f"{T.IMPULS_PART_LABEL[k]} {chg} → {T.IMPULS_EFFECT[z > 0]}")
         tre.append((T.IMPULS_PARTS[k], z, chg_full if not tre else chg))
     wert = num(v, 2, sign=True)
-    now = " ".join(x for x in (_fill(T.STATE_IMPULS[st.key], wert=wert), treiber(tre), T.DIR_IMPULS[direction]) if x)
+    now = " ".join(x for x in (_fill(T.STATE_IMPULS[cur.key], wert=wert), treiber(tre), T.DIR_IMPULS[direction],
+                                  _pend(st, cur)) if x)
     notes = [T.IMPULS_LEAD]
     nfci = data.fred("NFCI")
     nf_line = None
@@ -199,14 +209,16 @@ def card_curve(data: Data, today: date) -> dict[str, Any]:
         return missing("kurve", "fc", "FRED-Reihe T10Y2Y fehlt noch", SOURCE["fred"])
     d, v = s[-1]
     raw = [C.stage_curve(x) for _, x in s[-30:]]
-    st, pending = held(raw, C.stage_curve(v))
+    cur = C.stage_curve(v)
+    st, pending = held(raw, cur)
     direction = C.direction(s, d, 91, 0.1)
     notes = []
     recent = [x for dd, x in s if dd >= d - timedelta(days=730)]
     if v > 0 and recent and min(recent) < 0:
         notes.append(T.KURVE_REVERT)
     wert = pp_txt(v)
-    now = " ".join(x for x in (_fill(T.STATE_KURVE[st.key], wert=wert), T.DIR_KURVE[direction]) if x)
+    now = " ".join(x for x in (_fill(T.STATE_KURVE[cur.key], wert=wert), T.DIR_KURVE[direction], _pend(st, cur))
+                   if x)
     chart = {"kind": "line", "series": [{"name": "10 J. − 2 J. (%-Punkte)", "data": thin(s, _five_years(today))}],
              "marks": [0, 0.5], "unit": " %-Pkt."}
     return card("kurve", "fc", stage=st.as_dict(), value_text=wert, value=v, date=_iso(d), source=SOURCE["fred"],
@@ -243,7 +255,8 @@ def card_net(data: Data, today: date) -> dict[str, Any]:
                        if (yv := C.yoy(s, x, max_age_days=10)) is not None]
     direction = C.direction(yoy_s, d, 91, 0.5) if yoy_s else "unbekannt"
     wert = pct_txt(y)
-    now = " ".join(x for x in (_fill(T.STATE_GROWTH["netto"].get(st.key, ""), wert=wert), T.DIR_GROWTH[direction])
+    now = " ".join(x for x in (_fill(T.STATE_GROWTH["netto"].get(cur.key, ""), wert=wert), T.DIR_GROWTH[direction],
+                                  _pend(st, cur))
                    if x)
     lines = [_fill(T.NETTO_LEVEL, stand=bio(v), datum=date_de(d), beschl=pp_txt(a, 1))]
     yd = thin(yoy_s, _five_years(today), False, 2)
@@ -267,10 +280,12 @@ def card_m2(data: Data, today: date) -> dict[str, Any]:
     accel = y - yoy_s[-4][1]
     stages = [C.stage_growth(yoy_s[i][1], yoy_s[i][1] - yoy_s[i - 3][1]) for i in range(max(3, len(yoy_s) - 12),
                                                                                        len(yoy_s))]
-    st, pending = held(stages, C.stage_growth(y, accel))
+    cur = C.stage_growth(y, accel)
+    st, pending = held(stages, cur)
     direction = "steigend" if accel > 0.3 else "fallend" if accel < -0.3 else "seitwärts"
     wert = pct_txt(y)
-    now = " ".join(x for x in (_fill(T.STATE_GROWTH["m2"].get(st.key, ""), wert=wert), T.DIR_GROWTH[direction]) if x)
+    now = " ".join(x for x in (_fill(T.STATE_GROWTH["m2"].get(cur.key, ""), wert=wert), T.DIR_GROWTH[direction],
+                                  _pend(st, cur)) if x)
     lines = [_fill(T.M2_LEVEL, stand=f"{num(m2[-1][1] / 1000, 2)} Bio. USD", datum=m2[-1][0].strftime("%m/%Y"),
                    beschl=pp_txt(accel, 1))]
     ex = C.excess_money(m2, data.fred_rows("GDP"), today)
@@ -295,10 +310,12 @@ def card_stable(data: Data, today: date) -> dict[str, Any]:
     y, a = C.growth(s, d, 90, max_age_days=5)
     chg90 = C.pct_change(s, d, 90, 5)
     days = [x for x, _ in s[-30:]]
-    st, pending = held(_growth_stages(s, days, 90, 5), C.stage_growth(y, a))
+    cur = C.stage_growth(y, a)
+    st, pending = held(_growth_stages(s, days, 90, 5), cur)
     direction = "steigend" if (a or 0) > 0.5 else "fallend" if (a or 0) < -0.5 else "seitwärts"
     wert = pct_txt(y)
-    now = " ".join(x for x in (_fill(T.STATE_GROWTH["stable"].get(st.key, ""), wert=wert), T.DIR_GROWTH[direction])
+    now = " ".join(x for x in (_fill(T.STATE_GROWTH["stable"].get(cur.key, ""), wert=wert), T.DIR_GROWTH[direction],
+                                  _pend(st, cur))
                    if x)
     lines = [_fill(T.STABLE_LEVEL, stand=f"{num(v / 1e9, 1)} Mrd. USD", chg90=pct_txt(chg90))]
     sd = [[p[0], round(p[1] / 1e9, 2)] for p in thin(s, _five_years(today))]
@@ -321,7 +338,8 @@ def card_cfnai(data: Data, today: date) -> dict[str, Any]:
     if len(m) < 4:
         return missing("cfnai", "konj", "FRED-Reihe CFNAI fehlt noch", SOURCE["fred"])
     d, v = m[-1]
-    st, pending = held([C.stage_cfnai(x) for _, x in m[-12:]], C.stage_cfnai(v))
+    cur = C.stage_cfnai(v)
+    st, pending = held([C.stage_cfnai(x) for _, x in m[-12:]], cur)
     direction = C.direction(m, d, 92, 0.1)
     prev12 = [x for dd, x in m[:-1] if dd >= d - timedelta(days=366)]
     notes = []
@@ -333,7 +351,8 @@ def card_cfnai(data: Data, today: date) -> dict[str, Any]:
         notes.append(T.CFNAI_INFLATION)
     notes.append(T.CFNAI_NOTE)
     wert = num(v, 2, sign=True)
-    now = " ".join(x for x in (_fill(T.STATE_CFNAI[st.key], wert=wert), T.DIR_CFNAI[direction]) if x)
+    now = " ".join(x for x in (_fill(T.STATE_CFNAI[cur.key], wert=wert), T.DIR_CFNAI[direction], _pend(st, cur))
+                   if x)
     chart = {"kind": "line", "series": [{"name": "CFNAI, 3-Monats-Schnitt", "data": thin(m, _five_years(today),
                                                                                          False, 2)}],
              "marks": [0.2, 0, -0.7], "unit": ""}
@@ -355,8 +374,9 @@ def _trend_row(name: str, closes: C.Series) -> dict[str, Any] | None:
                         k == "aufwaerts" else -1 if k == "abwaerts" else 0) for k in C.trend_stages(closes)], cur)
     lage = "über" if t["above"] else "unter"
     neigung = "steigt" if t["slope"] > 0 else "fällt"
-    text = _fill(T.STATE_TREND[st.key], name=name, abstand=f"{num(abs(t['distance']), 1)} %", lage=lage,
+    text = _fill(T.STATE_TREND[cur.key], name=name, abstand=f"{num(abs(t['distance']), 1)} %", lage=lage,
                  neigung=neigung)
+    text = " ".join(x for x in (text, _pend(st, cur)) if x)
     return {"name": name, "stage": st.as_dict(), "distance": t["distance"], "slope_pct": t["slope_pct"],
             "text": text, "date": _iso(t["date"]), "pending": pending, "above": t["above"]}
 
@@ -373,8 +393,12 @@ def card_trend(data: Data, today: date) -> dict[str, Any]:
                          "sym": sym})
             continue
         r["sym"] = sym
+        rd = date.fromisoformat(r["date"])
+        if stale(rd, "d", today):  # 0.124.1: je Reihe (veraltetes Bitcoin geht nicht hinter aktuellen Indizes unter)
+            r["text"] += " " + _fill(T.STALE, datum=date_de(rd)).capitalize() + "."
+            r["stale"] = True
         rows.append(r)
-        dates.append(date.fromisoformat(r["date"]))
+        dates.append(rd)
         if sym in ("^NDX", "BTC-USD"):
             t = C.trend(s)
             start = _five_years(today)
@@ -400,8 +424,9 @@ def card_trend(data: Data, today: date) -> dict[str, Any]:
     return card("trend", "markt", stage={"key": tone, "word": word, "tone": tone}, value_text="",
                 date=_iso(max(dates)) if dates else None, source=SOURCE["yahoo"], now=now, up=T.UP_TREND,
                 down=T.DOWN_TREND, rows=rows, lines=lines, notes=[T.MAYER_NOTE], charts=charts, compare="^NDX",
-                mayer={"value": mayer_v, "stage": ms.as_dict()}, stale=stale(max(dates) if dates else None, "d",
-                                                                              today))
+                mayer={"value": mayer_v, "stage": ms.as_dict()},
+                stale=any(r.get("stale") for r in rows) or not dates,
+                stale_date=_iso(min(dates)) if dates else None)
 
 
 def _ath_text(name: str, st: dict[str, Any]) -> str:
@@ -448,7 +473,8 @@ def card_breadth(data: Data, today: date) -> dict[str, Any]:
     st, pending = held(raw, cur)
     chg3, chg12 = C.pct_change(r, d, 91), C.pct_change(r, d, 365)
     direction = "steigend" if (chg3 or 0) > 1 else "fallend" if (chg3 or 0) < -1 else "seitwärts"
-    now = _fill(T.STATE_BREITE[st.key], chg3=pct_txt(chg3), chg12=pct_txt(chg12))
+    now = " ".join(x for x in (_fill(T.STATE_BREITE[cur.key], chg3=pct_txt(chg3), chg12=pct_txt(chg12)),
+                               _pend(st, cur)) if x)
     start = _five_years(today)
     chart = {"kind": "line", "series": [{"name": "RSP ÷ SPY", "data": thin(r, start, True, 4)},
                                         {"name": "200-Tage-Linie", "data": thin(t["ma_series"], start, True, 4),
@@ -494,8 +520,9 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
             word = next(w for lim, w in T.FEAR_PART_WORD if p < lim)
             parts.append({"name": T.FEAR_PART[k], "value": p, "word": word})
         out_rows.append({"name": "Aktien", "stage": st.as_dict(), "value": v, "date": _iso(d), "parts": parts,
-                         "text": _fill(T.STATE_FEAR[st.key], markt="Aktien (eigener Index)", wert=num(v, 0)) +
-                         f" Aus {fg['n_used']} von {fg['n_total']} Bestandteilen.", "pending": pending})
+                         "text": _fill(T.STATE_FEAR[cur.key], markt="Aktien (eigener Index)", wert=num(v, 0)) +
+                         f" Aus {fg['n_used']} von {fg['n_total']} Bestandteilen." +
+                         (" " + _pend(st, cur) if pending else ""), "pending": pending})
         extreme_fear |= v < 25
         extreme_greed |= v > 75
         charts.append({"kind": "line", "title": "Aktien-Angst-Index (1 Jahr)", "marks": [25, 75], "unit": "",
@@ -692,7 +719,11 @@ def compare_series(data: Data, today: date) -> dict[str, C.Series]:
                       data.yahoo("HYG"), data.yahoo("IEF"), data.yahoo("RSP"), data.macro("cboe:pc_total"))
     out["fear_equity"] = C.weekly(fg["series"])
     out["fear_crypto"] = C.weekly(data.macro("fng:crypto"))
-    return out
+    # 0.124.1: alle Reihen auf dasselbe Raster (Freitag = Wochenschluss) – der Browser vergleicht nur gleiche Daten;
+    # vorher lagen Netto-Liquidität (Mittwoch), M2 und CFNAI (Monatserster) daneben und waren nicht vergleichbar.
+    # Monatsreihen gelten bis zum nächsten Monatswert (höchstens 45 Tage).
+    monthly = {"m2", "cfnai"}
+    return {k: C.weekly(v, max_age_days=45 if k in monthly else 10) for k, v in out.items()}
 
 
 def yoy_series(key: str, s: C.Series) -> C.Series:
@@ -746,7 +777,7 @@ class MarktlageService:
 
     def has_data(self) -> bool:
         return bool(self.ctx.db.scalar("SELECT 1 FROM macro_series LIMIT 1")) or bool(
-            self.ctx.db.scalar("SELECT 1 FROM price_daily WHERE series LIKE 'yahoo:^%' LIMIT 1"))
+            self.ctx.db.scalar("SELECT 1 FROM price_daily WHERE series LIKE 'marktlage:%' LIMIT 1"))
 
     def source_status(self) -> list[dict[str, Any]]:
         rows = self.ctx.db.q("SELECT source_id, name, last_success, last_error, consecutive_failures FROM "

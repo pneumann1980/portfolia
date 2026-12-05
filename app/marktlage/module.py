@@ -8,6 +8,7 @@ wird der Cache neu berechnet; die Seiten lesen nur den Cache.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from apscheduler.triggers.cron import CronTrigger
@@ -18,43 +19,78 @@ from starlette.concurrency import run_in_threadpool
 from app.jobs.scheduler import Scheduler, extra_jobs, startup_job
 from app.marktlage import texts as T
 from app.marktlage.service import COMPARE, marktlage_service
-from app.marktlage.sources import Fetcher
+from app.marktlage.sources import YAHOO, Fetcher, series_key
 from app.web.app import register_router
 from app.web.deps import get_ctx, render
 
 log = logging.getLogger(__name__)
 INITIAL_KEY = "marktlage.initial_done"
+MOVED_KEY = "marktlage.series_moved"  # 0.124.1: alte yahoo:<Symbol>-Zeilen aufgeräumt
 
 
 def _skip(ctx: Any) -> dict[str, Any] | None:
     return {"skipped": "Demo-Modus: keine externen Abrufe"} if ctx.config.demo_mode else None
 
 
+def _steps(steps: list[tuple[str, Callable[[], Any]]]) -> dict[str, Any]:
+    """Schritte nacheinander, jeder einzeln abgesichert (0.124.1): ein Fehler in einer Quelle bricht den Rest des
+    Laufs (übrige Quellen, Neuberechnung des Cache) nicht ab."""
+    res: dict[str, Any] = {}
+    for name, fn in steps:
+        try:
+            res[name] = fn()
+        except Exception as e:  # Schritt isoliert; Fehler wird protokolliert und im Ergebnis vermerkt
+            log.exception("Marktlage: Schritt %s fehlgeschlagen", name)
+            res[name] = {"error": f"{type(e).__name__}: {e}"[:200]}
+    return res
+
+
+def cleanup_old_series(ctx: Any) -> int:
+    """Einmalig nach dem Umzug auf ``marktlage:<Symbol>`` (Migration 51): alte ``yahoo:<Symbol>``-Zeilen löschen,
+    sofern weder eine Position noch die Watchlist diese Reihe nutzt."""
+    if ctx.db.get_state(MOVED_KEY):
+        return 0
+    used: set[str] = set()
+    pf = ctx.portfolio()
+    for a in (pf.assets.values() if pf is not None else []):
+        if (series := ctx.prices.series_for(a)) is not None:
+            used.add(series)
+    used |= {f"yahoo:{r[0]}" for r in ctx.db.q("SELECT quote_id FROM watchlist_item WHERE quote_source='yahoo'")}
+    n = 0
+    for sym in YAHOO:
+        old = f"yahoo:{sym}"
+        if old in used:
+            continue
+        if ctx.db.scalar("SELECT COUNT(*) FROM price_daily WHERE series=?", (series_key(sym),)):
+            n += ctx.db.x("DELETE FROM price_daily WHERE series=? AND source='yahoo'", (old,)).rowcount
+    ctx.db.set_state(MOVED_KEY, True)
+    if n:
+        log.info("Marktlage: %d alte Kurszeilen (yahoo:<Symbol>) entfernt", n)
+    return n
+
+
 def job_fred(ctx: Any) -> dict[str, Any]:
     if (s := _skip(ctx)) is not None:
         return s
-    res = Fetcher(ctx).fred()
-    res["cache"] = marktlage_service(ctx).refresh_cache()
-    return res
+    return _steps([("fred", Fetcher(ctx).fred), ("cache", marktlage_service(ctx).refresh_cache)])
 
 
 def job_cboe(ctx: Any) -> dict[str, Any]:
     if (s := _skip(ctx)) is not None:
         return s
     f = Fetcher(ctx)
-    res: dict[str, Any] = {"archive": f.cboe_archive(), "today": f.cboe_today()}
+    steps: list[tuple[str, Callable[[], Any]]] = [("archive", f.cboe_archive), ("today", f.cboe_today)]
     if ctx.settings.get("marktlage.cboe_backfill", False):
-        res["backfill"] = f.cboe_backfill()
-    return res
+        steps.append(("backfill", f.cboe_backfill))
+    return _steps(steps)
 
 
 def job_daily(ctx: Any) -> dict[str, Any]:
     if (s := _skip(ctx)) is not None:
         return s
     f = Fetcher(ctx)
-    res = {"fng": f.fng(), "stablecoins": f.stablecoins(), "yahoo": f.yahoo()}
-    res["cache"] = marktlage_service(ctx).refresh_cache()
-    return res
+    return _steps([("cleanup", lambda: cleanup_old_series(ctx)), ("fng", f.fng), ("stablecoins", f.stablecoins),
+                   ("yahoo", f.yahoo), ("cache", marktlage_service(ctx).refresh_cache)])
 
 
 def job_initial(ctx: Any, force: bool = False) -> dict[str, Any]:
@@ -62,12 +98,13 @@ def job_initial(ctx: Any, force: bool = False) -> dict[str, Any]:
     if (s := _skip(ctx)) is not None:
         return s
     if ctx.db.get_state(INITIAL_KEY) and not force:
-        return {"skipped": "bereits geladen"}
+        return _steps([("cleanup", lambda: cleanup_old_series(ctx))]) | {"skipped": "bereits geladen"}
     f = Fetcher(ctx)
-    res = {"yahoo": f.yahoo(full=True), "fred": f.fred(force=True), "fng": f.fng(), "stablecoins": f.stablecoins(),
-           "cboe_archive": f.cboe_archive()}
+    res = _steps([("yahoo", lambda: f.yahoo(full=True)), ("fred", lambda: f.fred(force=True)), ("fng", f.fng),
+                  ("stablecoins", f.stablecoins), ("cboe_archive", f.cboe_archive),
+                  ("cleanup", lambda: cleanup_old_series(ctx))])
     ctx.db.set_state(INITIAL_KEY, True)
-    res["cache"] = marktlage_service(ctx).refresh_cache()
+    res |= _steps([("cache", marktlage_service(ctx).refresh_cache)])
     return res
 
 

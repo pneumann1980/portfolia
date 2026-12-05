@@ -149,14 +149,15 @@ def percentile_rank(window: Sequence[float], x: float) -> float:
 
 
 def rolling_percentile(values: Sequence[float | None], window: int, min_n: int | None = None) -> list[float | None]:
+    """Perzentilrang je Position über die letzten ``window`` **Positionen** (Handelstage) – fehlende Werte (``None``)
+    bleiben Lücken und füllen das Fenster nicht mit älteren Werten auf (0.124.1). ``min_n``: mindestens so viele
+    vorhandene Werte im Fenster, sonst ``None``."""
     out: list[float | None] = []
-    hist: list[float] = []
-    for v in values:
+    for i, v in enumerate(values):
         if v is None:
             out.append(None)
             continue
-        hist.append(v)
-        win = hist[-window:]
+        win = [x for x in values[max(0, i - window + 1):i + 1] if x is not None]
         out.append(percentile_rank(win, v) if len(win) >= (min_n or 1) else None)
     return out
 
@@ -660,8 +661,11 @@ def fear_greed(gspc: Series, vix: Series, spy: Series, tlt: Series, hyg: Series,
     br_ma = dict(zip(br_days, sma(br, 125), strict=True))
     br_val = dict(zip(br_days, br, strict=True))
     pc = dict(putcall or [])
-    pc_days = [d for d in days if d in pc]
-    pc5 = dict(zip(pc_days, sma([pc[d] for d in pc_days], 5), strict=True))
+    pc5: dict[date, float] = {}  # 5-Tage-Schnitt nur aus fünf vorhandenen aufeinanderfolgenden Handelstagen
+    for i in range(4, len(days)):
+        vals5 = [pc.get(days[k]) for k in range(i - 4, i + 1)]
+        if all(x is not None for x in vals5):
+            pc5[days[i]] = sum(x for x in vals5 if x is not None) / 5.0
     raw: dict[str, list[float | None]] = {k: [] for k in FEAR_PARTS}
     for i, d in enumerate(days):
         m125 = ma125[i]

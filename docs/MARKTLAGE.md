@@ -204,3 +204,17 @@ sie vorweg, ist die Korrelation dort hoch).
 * Yahoo-Daten sind inoffiziell und können ausfallen; die Seite bleibt dann mit den übrigen Kennzahlen benutzbar.
 * Nicht enthalten: Zähler nach DeMark-Art, On-Chain-Kennzahlen, Positionierungsdaten, China-/Globalliquidität,
   Kupfer/Gold, Backtests, KI-Einordnung.
+
+## 0.124.1 – Korrekturen nach Code-Prüfung
+
+| Fund | Korrektur |
+|---|---|
+| Vergleich: Netto-Liquidität (Mittwoch), M2 und CFNAI (Monatserster) lagen neben dem Freitagsraster – Live-Korrektur und Vorjahresansicht nicht berechenbar | alle Vergleichsreihen serverseitig auf Freitage (Wochenschluss; Monatsreihen gelten bis 45 Tage) |
+| Aktien-Angst-Index: Perzentil über die letzten 504 *vorhandenen* Werte – Put/Call verglich heutige Werte mit 2017–2019 | Fenster = letzte 504 **Handelstage**, Lücken bleiben Lücken; 5-Tage-Schnitt nur aus fünf vorhandenen Tagen |
+| Klartext nannte die gehaltene (alte) Stufe mit aktuellen Zahlen („über der Linie“, obwohl darunter) | Satz beschreibt immer den aktuellen Wert; Stufenwort bleibt (Hysterese) mit Hinweis „bleibt …, bis … an drei Beobachtungen in Folge gilt“ |
+| Gelöschter eigener Sparplan: behaltene Buchungen wurden „fehlt im Import“ und konnten einen neuen erkannten Plan erzeugen | Plan mit behaltenen Buchungen nur ausgeblendet (Status `deleted`), ohne Buchungen entfernt |
+| Gekoppeltes Zoomen glich prozentual ab (verschiedene Zeiträume bei unterschiedlich langen Charts) | eigene Kopplung nach Datum; x-Achse je Chart auf den Datenbereich festgelegt |
+| Unerwartete Antwortform (alternative.me) brach den Tagesjob ab | jeder Job-Schritt einzeln abgesichert; unerwartete Formen sind Quellenfehler |
+| „veraltet“ auf der Trend-Karte nur nach der neuesten Reihe | je Reihe geprüft, ältestes Datum angezeigt |
+| Risiko Cboe: Feiertag oder noch nicht veröffentlicht | Seite meldet `optionsData: null` und den letzten Handelstag → dieser wird geladen; gespeichert nur unter dem Datum, das die Seite ausweist; kein Fehlerstatus |
+| Risiko gemeinsame Reihen mit Positionen | Marktlage-Kurse unter `marktlage:<Symbol>` (Migration 51 übernimmt vorhandene Daten; alte `yahoo:<Symbol>`-Zeilen werden einmalig entfernt, wenn keine Position und keine Watchlist sie nutzt) |

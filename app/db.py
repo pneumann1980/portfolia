@@ -1413,6 +1413,15 @@ CREATE TABLE IF NOT EXISTS macro_series (
   PRIMARY KEY (series, date)
 ) WITHOUT ROWID;
 """),
+    (51, """
+-- 0.124.1: Marktlage-Kurse unter eigenem Namen (marktlage:<Symbol>) statt yahoo:<Symbol>, damit sie nie mit der
+-- Kursreihe einer gehaltenen Position (z. B. Rückfall-Kurse in EUR) zusammenfallen. Bereits geladene Daten übernehmen;
+-- die alten Zeilen räumt der Marktlage-Job auf, sofern keine Position sie nutzt.
+INSERT OR IGNORE INTO price_daily(series, date, open, high, low, close, volume, split_factor, ccy, source, fetched_at)
+  SELECT 'marktlage:' || substr(series, 7), date, open, high, low, close, volume, split_factor, ccy, source, fetched_at
+  FROM price_daily WHERE source = 'yahoo' AND series IN ('yahoo:^NDX', 'yahoo:^GSPC', 'yahoo:BTC-USD', 'yahoo:GC=F',
+    'yahoo:DX-Y.NYB', 'yahoo:^VIX', 'yahoo:^VIX3M', 'yahoo:SPY', 'yahoo:TLT', 'yahoo:HYG', 'yahoo:IEF', 'yahoo:RSP');
+"""),
 ]
 
 

@@ -144,7 +144,9 @@ def test_delete_manual_keeps_or_drops_confirmed(client):
     assert svc.delete_manual(key) is True
     left = ctx.db.q("SELECT status FROM tx_estimate WHERE plan_key=?", (key,))
     assert [r["status"] for r in left] == ["confirmed"]  # freigegebene Buchung bleibt
-    assert ctx.db.q1("SELECT 1 FROM plan WHERE key=?", (key,)) is None
+    # 0.124.1: mit behaltenen Buchungen nur ausgeblendet (bleibt Abgleich und Erkennung bekannt)
+    assert ctx.db.q1("SELECT status FROM plan WHERE key=?", (key,))["status"] == "deleted"
+    assert all(p["key"] != key for p in svc.plans())
     key2, _ = svc.create_manual({"asset": "SOL", "account": "Börse X", "amount": "50", "freq": "monthly", "day": "12",
                                  "start": "2026-06-01"})
     svc.confirm_all()
