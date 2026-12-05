@@ -99,3 +99,18 @@ def test_range_buttons_grouped():
         assert '<span class="ml-range-btns">' in (root / "app/templates" / tpl).read_text(encoding="utf-8")
     assert ".ml-range-btns { display: grid; grid-template-columns: repeat(5, auto);" in (
         root / "app/static/css/app.css").read_text(encoding="utf-8")
+
+
+def test_order_now_then_why_then_long_term(client):
+    """0.124.4: Gesamtbild → Jetzt am Markt (Stimmung zuerst) → Positionen → Ursachenkette → Langfristig."""
+    seed(client.app.state.ctx)
+    marktlage_service(client.app.state.ctx).refresh_cache()
+    html = client.get("/marktlage").text
+    marks = ["Gesamtbild", "Jetzt am Markt", 'id="ml-stimmung"', 'id="ml-trend"', 'id="ml-positionen"',
+             "Was dahinter steckt", 'id="ml-impuls"', 'id="ml-netto"', 'id="ml-cfnai"', "Langfristig",
+             'id="ml-kanal"', 'id="ml-korrelation"', 'id="quellen"']
+    pos = [html.index(m) for m in marks]
+    assert pos == sorted(pos)
+    for key in ("impuls", "kurve", "netto", "m2", "stable", "cfnai", "trend", "ath", "breite", "stimmung", "kanal",
+                "korrelation"):
+        assert html.count(f'id="ml-{key}"') == 1, key  # jede Karte genau einmal

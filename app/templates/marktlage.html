@@ -30,17 +30,30 @@
   </div>
 </section>
 
+{# 0.124.4: Jetzt (Zustand) → Warum (Ursachenkette) → Langfristig; eigene Positionen direkt nach dem Marktzustand #}
+{% macro ml_section(id, title, intro, keys) %}
+<section class="mt-16 ml-group" aria-labelledby="{{ id }}">
+  <h2 class="ml-group-title" id="{{ id }}">{{ title }}</h2>
+  {% if intro %}<p class="hint ml-group-intro">{{ intro }}</p>{% endif %}
+  <div class="ml-grid">{% for k in keys %}{% if k in c.cards %}{{ ml_card(c.cards[k]) }}{% endif %}{% endfor %}</div>
+</section>
+{% endmacro %}
+{{ ml_section('ml-g-jetzt', 'Jetzt am Markt', 'Wie die Märkte gerade dastehen: Stimmung, Trend, Abstand zum Hoch, Breite.', ['stimmung', 'trend', 'ath', 'breite']) }}
+
 <details class="box mt-16" id="ml-positionen"><summary>Deine Positionen im Trend</summary>
   <div hx-get="/marktlage/positionen" hx-trigger="toggle from:#ml-positionen once" hx-swap="innerHTML"><p class="hint">Wird geladen …</p></div>
 </details>
 
-{% set groups = [('Finanzbedingungen', ['impuls', 'kurve']), ('Liquidität', ['netto', 'm2', 'stable']), ('Konjunktur', ['cfnai']), ('Märkte', ['trend', 'ath', 'breite', 'stimmung', 'kanal', 'korrelation'])] %}
-{% for label, keys in groups %}
-<section class="mt-16 ml-group" aria-label="{{ label }}">
-  <h2 class="ml-group-title">{{ loop.index }}. {{ label }}</h2>
+<section class="mt-16 ml-group" aria-labelledby="ml-g-warum">
+  <h2 class="ml-group-title" id="ml-g-warum">Was dahinter steckt</h2>
+  <p class="hint ml-group-intro">Die Kette Finanzbedingungen → Liquidität → Konjunktur wirkt erfahrungsgemäß in dieser Reihenfolge und mit Verzug auf die Märkte.</p>
+  {% for label, keys in [('Finanzbedingungen', ['impuls', 'kurve']), ('Liquidität', ['netto', 'm2', 'stable']), ('Konjunktur', ['cfnai'])] %}
+  <h3 class="ml-sub-title">{{ loop.index }}. {{ label }}</h3>
   <div class="ml-grid">{% for k in keys %}{% if k in c.cards %}{{ ml_card(c.cards[k]) }}{% endif %}{% endfor %}</div>
+  {% endfor %}
 </section>
-{% endfor %}
+
+{{ ml_section('ml-g-lang', 'Langfristig', 'Wo die Kurse im langjährigen Trendkanal stehen und wie eng Bitcoin mit Tech-Aktien, Gold und dem Dollar läuft.', ['kanal', 'korrelation']) }}
 
 <p class="mt-16"><a class="btn" href="/marktlage/vergleich">Reihen vergleichen</a> <a class="btn ghost" href="/marktlage/hilfe">Wie wird gerechnet?</a></p>
 

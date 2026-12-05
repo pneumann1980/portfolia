@@ -238,3 +238,16 @@ sie vorweg, ist die Korrelation dort hoch).
   (`CACHE_VERSION = 2`), ein älterer Cache wird beim ersten Seitenaufruf einmal neu berechnet.
   Regel: Ändert sich der Inhalt der Karten im Cache, wird die Cache-Version erhöht.
 * Zeitraum-Knöpfe stehen als feste Gruppe in einer Zeile; auf schmalen Bildschirmen rückt nur die Beschriftung darüber.
+
+## 0.124.4 – Reihenfolge
+
+Seite baut von „Zustand“ zu „Ursache“ zu „langer Sicht“ auf:
+
+1. **Gesamtbild** (vier Ebenen der Kette, Satz, „Was das bedeutet“, „Worauf achten“)
+2. **Jetzt am Markt:** Stimmung (Tachos), Trend, Abstand zum Allzeithoch, Marktbreite
+3. **Deine Positionen im Trend** (eingeklappt) – direkt nach dem Marktzustand, gleicher Maßstab
+4. **Was dahinter steckt:** 1. Finanzbedingungen → 2. Liquidität → 3. Konjunktur (Reihenfolge der Kette, wirkt mit Verzug)
+5. **Langfristig:** Trendkanal, Korrelation Bitcoin
+
+Grenze: Die Stimmung oben zeigt die aktuelle Lage der Anleger, nicht die künftige Richtung; extreme Werte halten oft
+an. Der Hinweis „kein verlässliches Kaufsignal“ bleibt auf der Karte.

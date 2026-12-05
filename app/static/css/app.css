@@ -1396,6 +1396,9 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .ml-range-btns .btn { padding-left: var(--sp-8); padding-right: var(--sp-8); }
 .ml-ranges button[aria-pressed="true"] { background: var(--surface-3); }
 .ml-group-title { font-size: var(--fs-lg); margin: 0 0 var(--sp-8); }
+.ml-group-intro { margin: 0 0 var(--sp-8); }
+.ml-sub-title { font-size: var(--fs-md); margin: var(--sp-16) 0 var(--sp-8); color: var(--ink-2); }
+.ml-group-intro + .ml-sub-title { margin-top: var(--sp-8); }
 .ml-grid { display: grid; grid-template-columns: 1fr; gap: var(--gap-block); }
 .ml-card h3 { font-size: var(--fs-md); margin: 0; }
 .ml-state { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; margin: 0 0 var(--sp-4); }
