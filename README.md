@@ -1977,7 +1977,8 @@ Marktumfelds – keine Anlageberatung und kein Zeitpunktsignal.* Keine KI, keine
   Aktien-Angst-&-Gier-Index, VIX), langfristiger Trendkanal als Regenbogen, Korrelation von Bitcoin.
 * **Gesamtbild** mit vier Ebenen, einem Satz, „Was das bedeutet“ und „Worauf achten“; **Deine Positionen im Trend**
   (eingeklappt); **Reihen vergleichen** mit Zeitversatz, Live-Korrelation und Stabilitätsprüfung des besten Versatzes;
-  Infoseite `/marktlage/hilfe`. Alle Charts zoomen gemeinsam.
+  Infoseite `/marktlage/hilfe`. Alle Charts zoomen gemeinsam – Verschieben durch Ziehen im Chart, Zoomen mit Mausrad
+  oder zwei Fingern; im Vergleich wird Reihe 2 direkt im Chart verschoben. Stimmung zusätzlich als Tacho.
 * **Quellen:** FRED, Yahoo, alternative.me, DefiLlama, Cboe – kostenlos, Anfragen nur mit Reihen-IDs bzw. Symbolen.
   Abruf FRED 23:15, Cboe werktags 23:30, übrige 02:30; beim ersten Start einmal die gesamte Historie. FRED-Einheiten
   werden gegen die Metadaten geprüft (Abweichung → „Reihe fehlerhaft“ statt falscher Zahlen).

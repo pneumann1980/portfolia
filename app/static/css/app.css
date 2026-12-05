@@ -1403,9 +1403,17 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .ml-lines, .ml-rows, .ml-parts, .ml-sources { padding-left: var(--sp-16); }
 .ml-rows li, .ml-lines li { margin-bottom: var(--sp-6); }
 .ml-note { margin: 0 0 var(--sp-6); }
-.ml-more summary { cursor: pointer; color: var(--accent); font-size: var(--fs-sm); }
-.ml-more[open] summary { margin-bottom: var(--sp-8); }
-.ml-chart { margin-top: var(--sp-6); }
+.ml-charts { margin: var(--sp-4) 0 var(--sp-10); }
+.ml-chart { margin-top: var(--sp-2); touch-action: pan-y; }  /* senkrecht wischen scrollt die Seite, waagerecht verschiebt den Zeitraum */
+.ml-chart-title { margin-top: var(--sp-8); }
+.ml-text { border-top: 1px solid var(--border); padding-top: var(--sp-10); }
+.ml-updown { margin: 0 0 var(--sp-6); }
+.ml-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); margin: var(--sp-4) 0 var(--sp-8); }
+.ml-gauge-box { margin: 0; text-align: center; }
+.ml-gauge { width: 100%; height: 150px; }
+.ml-gauge-box figcaption { font-size: var(--fs-sm); line-height: 1.35; }
+.ml-shift { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
+#mlc-chart { touch-action: pan-y; cursor: ew-resize; }
 .ml-corr { margin: var(--sp-8) 0; }
 .ml-compare input[type="range"] { width: 100%; }
 .ml-dash { margin-bottom: var(--sp-12); }

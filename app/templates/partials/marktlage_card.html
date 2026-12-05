@@ -1,10 +1,19 @@
-{# Eine Kennzahl der Marktlage: großer Klartext-Zustand (nie Farbe allein), kleiner Wert mit Stichtag und Quelle,
-   Richtungspfeil, „Was heißt das gerade?“ sichtbar; „Wenn es steigt / fällt“ und Mini-Chart aufklappbar. #}
+{# Eine Kennzahl der Marktlage (0.124.2, visuell zuerst): Ampel (Zustand als Wort – nie Farbe allein), Wert mit
+   Stichtag und Quelle, dann sofort Tacho bzw. Graph (gezeichnet, sobald sichtbar), darunter die Einordnung in Worten
+   („Was heißt das gerade?“, „Wenn es steigt / fällt“) – nichts muss aufgeklappt werden. #}
 {% macro tone_cls(t) %}{{ {'good': 'good', 'warn': 'warn', 'bad': 'crit'}.get(t, '') }}{% endmacro %}
 {% macro chart_box(ch, cid) %}
   <script type="application/json" id="{{ cid }}">{{ ch|tojson }}</script>
-  {% if ch.title %}<div class="hint mt-6">{{ ch.title }}</div>{% endif %}
-  <div class="chart short ml-chart" data-chart="{{ 'mlrainbow' if ch.kind == 'rainbow' else 'ml' }}" data-inline="{{ cid }}" data-lazy role="img" aria-label="{{ ch.title or 'Verlauf' }}"></div>
+  {% if ch.title %}<div class="hint ml-chart-title">{{ ch.title }}</div>{% endif %}
+  <div class="chart short ml-chart" data-ml-chart="{{ 'mlrainbow' if ch.kind == 'rainbow' else 'ml' }}" data-inline="{{ cid }}" role="img" aria-label="{{ ch.title or 'Verlauf' }}"></div>
+{% endmacro %}
+{% macro gauge_box(g, cid) %}
+  <figure class="ml-gauge-box">
+    <script type="application/json" id="{{ cid }}">{{ g|tojson }}</script>
+    <div class="ml-gauge" data-ml-chart="mlgauge" data-inline="{{ cid }}" role="img" aria-label="{{ g.title }}: {{ g.value|round|int }} von 100 – {{ g.word }}"></div>
+    <figcaption><b>{{ g.title }}</b> · {{ g.word }}<br><span class="hint">{% for t in g.then %}{{ t.label }}: <b class="mono">{{ t.value }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      <br><span class="hint">{{ g.note }}</span></figcaption>
+  </figure>
 {% endmacro %}
 {% macro ml_card(c) %}
 <article class="card ml-card" id="ml-{{ c.key }}">
@@ -19,6 +28,15 @@
       {% if c.pending %}<span class="hint" title="Ein Zustandswechsel gilt erst, wenn die neue Stufe an drei Beobachtungen in Folge gilt.">(Wechsel noch unbestätigt)</span>{% endif %}</p>
     <p class="ml-meta hint">{% if c.value_text %}<b class="mono">{{ c.value_text }}</b> · {% endif %}{% if c.date %}Stand {{ c.date|date_de }}{% endif %}{% if c.source %} · Quelle: {{ c.source }}{% endif %}
       {% if c.stale %}<span class="badge warn">veraltet – letzter Wert vom {{ (c.stale_date or c.date)|date_de }}</span>{% endif %}</p>
+
+    {% if c.gauges %}<div class="ml-gauges">{% for g in c.gauges %}{{ gauge_box(g, 'mlg-' ~ c.key ~ '-' ~ loop.index) }}{% endfor %}</div>{% endif %}
+    <div class="ml-charts">
+      {% if c.chart %}{{ chart_box(c.chart, 'mlc-' ~ c.key) }}{% endif %}
+      {% for ch in c.charts or [] %}{{ chart_box(ch, 'mlc-' ~ c.key ~ '-' ~ loop.index) }}{% endfor %}
+      {% if c.key == 'ath' %}<div hx-get="/marktlage/positionen?nur=dd" hx-trigger="intersect once" hx-select="#ml-pf-dd" hx-swap="outerHTML"><p class="hint">Dein Portfolio wird geladen …</p></div>{% endif %}
+    </div>
+
+    <div class="ml-text">
     {% if c.rows and c.key in ('trend', 'stimmung', 'kanal', 'korrelation', 'ath') %}
       <ul class="ml-rows">{% for r in c.rows %}<li>{% if r.stage %}<span class="badge {{ tone_cls(r.stage.tone) }}">{{ r.stage.word }}</span> {% endif %}{{ r.text }}
         {% if r.source %} <span class="hint">{{ r.source }}</span>{% endif %}{% if r.mixed %} <span class="badge warn">{{ r.mixed }}</span>{% endif %}
@@ -28,14 +46,10 @@
       <p class="ml-now"><b>Was heißt das gerade?</b> {{ c.now }}</p>
     {% endif %}
     {% if c.lines %}<ul class="ml-lines">{% for l in c.lines %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+    {% if c.up %}<p class="ml-updown"><b>Wenn es steigt …</b> {{ c.up }}</p>{% endif %}
+    {% if c.down %}<p class="ml-updown"><b>Wenn es fällt …</b> {{ c.down }}</p>{% endif %}
     {% for n in c.notes %}<p class="hint ml-note">{{ n }}</p>{% endfor %}
-    <details class="ml-more"><summary>Wenn es steigt / fällt · Verlauf</summary>
-      {% if c.up %}<p><b>Wenn es steigt …</b> {{ c.up }}</p>{% endif %}
-      {% if c.down %}<p><b>Wenn es fällt …</b> {{ c.down }}</p>{% endif %}
-      {% if c.chart %}{{ chart_box(c.chart, 'mlc-' ~ c.key) }}{% endif %}
-      {% for ch in c.charts or [] %}{{ chart_box(ch, 'mlc-' ~ c.key ~ '-' ~ loop.index) }}{% endfor %}
-      {% if c.key == 'ath' %}<div hx-get="/marktlage/positionen?nur=dd" hx-trigger="intersect once" hx-select="#ml-pf-dd" hx-swap="outerHTML"><p class="hint">Dein Portfolio wird geladen …</p></div>{% endif %}
-    </details>
+    </div>
   {% endif %}
 </article>
 {% endmacro %}

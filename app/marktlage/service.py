@@ -490,6 +490,7 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
     lines: list[str] = []
     notes: list[str] = []
     charts: list[dict[str, Any]] = []
+    gauges: list[dict[str, Any]] = []
     extreme_fear = extreme_greed = False
     fng = data.macro("fng:crypto")
     if fng:
@@ -503,6 +504,7 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
                          (f" Das ist {extra}." if extra else ""), "source": T.CRYPTO_SOURCE})
         extreme_fear |= st.key == "extreme_angst"
         extreme_greed |= st.key == "extreme_gier"
+        gauges.append(_gauge(fng, "Krypto", st.word, T.CRYPTO_SOURCE))
         charts.append({"kind": "line", "title": "Krypto-Angst-Index (1 Jahr)", "marks": [25, 75], "unit": "",
                        "series": [{"name": "Krypto Fear & Greed", "data": thin(fng, today - timedelta(days=366),
                                                                                False, 0)}]})
@@ -525,6 +527,7 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
                          (" " + _pend(st, cur) if pending else ""), "pending": pending})
         extreme_fear |= v < 25
         extreme_greed |= v > 75
+        gauges.append(_gauge(fg["series"], "Aktien", cur.word, "eigener Index"))
         charts.append({"kind": "line", "title": "Aktien-Angst-Index (1 Jahr)", "marks": [25, 75], "unit": "",
                        "series": [{"name": "Aktien-Angst-&-Gier",
                                    "data": thin(fg["series"], today - timedelta(days=366), False, 0)}]})
@@ -548,8 +551,21 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
     main = next((r for r in out_rows if r["name"] == "Aktien"), out_rows[0])
     return card("stimmung", "markt", stage=main["stage"], value_text=num(main["value"], 0), date=main["date"],
                 source="alternative.me (Krypto), Yahoo/Cboe (Aktien)", now=" ".join(r["text"] for r in out_rows),
-                up=T.UP_FEAR, down=T.DOWN_FEAR, rows=out_rows, lines=lines, notes=notes, charts=charts,
+                up=T.UP_FEAR, down=T.DOWN_FEAR, rows=out_rows, lines=lines, notes=notes, charts=charts, gauges=gauges,
                 compare="fear_equity", stale=stale(date.fromisoformat(main["date"]), "d", today))
+
+
+GAUGE_BACK = (("vor 1 Woche", 7), ("vor 1 Monat", 30), ("vor 1 Jahr", 365))
+
+
+def _gauge(s: C.Series, title: str, word: str, note: str) -> dict[str, Any]:
+    """Tacho (0.124.2): aktueller Wert mit Wort (Stufe des aktuellen Werts) und Vergleichswerte von früher."""
+    d, v = s[-1]
+    then = [{"label": lbl, "value": round(x)} for lbl, days in GAUGE_BACK
+            if (x := C.value_at(s, d - timedelta(days=days), 7)) is not None]
+    return {"kind": "gauge", "title": title, "value": round(v, 1), "word": word, "note": note, "date": _iso(d),
+            "then": then, "zones": [[25, "extreme Angst"], [45, "Angst"], [55, "neutral"], [75, "Gier"],
+                                    [100, "extreme Gier"]]}
 
 
 def card_channel(data: Data, today: date) -> dict[str, Any]:
