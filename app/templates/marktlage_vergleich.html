@@ -27,7 +27,7 @@
   <p class="hint">Reihe 2 (dicke Linie) im Graphen mit Finger oder Maus nach links oder rechts ziehen; zoomen mit Mausrad oder zwei Fingern.</p>
   <p id="mlc-corr" class="ml-corr" aria-live="polite">Korrelation wird berechnet …</p>
   <div class="chart tall" id="mlc-chart" role="img" aria-label="Zwei Reihen im Vergleich"></div>
-  <div class="row gap-6 ml-ranges" role="group" aria-label="Zeitraum"><span class="hint">Zeitraum:</span>{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}</div>
+  <div class="ml-ranges" role="group" aria-label="Zeitraum"><span class="hint">Zeitraum:</span><span class="ml-range-btns">{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}</span></div>
 </section>
 <section class="card mt-16" aria-labelledby="mlc-best-h">
   <div class="card-head"><h2 id="mlc-best-h">Bester Versatz und Stabilität</h2></div>

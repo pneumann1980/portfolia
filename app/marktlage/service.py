@@ -21,7 +21,7 @@ from app.util.timeutil import iso, today_local
 
 log = logging.getLogger(__name__)
 CACHE_KEY = "marktlage.cache"
-CACHE_VERSION = 1
+CACHE_VERSION = 2  # 0.124.3: Karten enthalten Tachos (gauges) – alter Cache wird beim ersten Aufruf neu berechnet
 _LAG_MEMO: dict[tuple[str, str], tuple[Any, dict[str, Any]]] = {}  # bester Versatz je Paar bis zum nächsten Cache
 # übliche Frequenz inkl. normalem Veröffentlichungsverzug (Tage) – „veraltet“ ab dem Doppelten
 USUAL_DAYS = {"d": 4, "w": 12, "m": 60, "q": 125}
