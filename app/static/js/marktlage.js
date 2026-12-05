@@ -57,9 +57,10 @@
     inst.off("datazoom");
     inst.on("datazoom", function () { syncFrom(entry); });
   }
-  function zoom(el) {
-    return [{ type: "inside", filterMode: "none" },
-            { type: "slider", filterMode: "none", height: 16, bottom: 4, showDetail: false, brushSelect: false }];
+  // Zoomen und Verschieben direkt im Graphen (0.124.2): Mausrad bzw. zwei Finger zoomen, Ziehen bzw. waagerechtes Wischen
+  // verschiebt den Zeitraum – keine Leiste unter dem Chart. Senkrechtes Wischen scrollt die Seite (CSS touch-action).
+  function zoom() {
+    return [{ type: "inside", filterMode: "none", zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: false }];
   }
   function lastDate(series) {
     var m = 0;
@@ -88,14 +89,14 @@
     inst.setOption({
       animation: false,
       legend: series.length > 1 ? { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: t.ink2, fontSize: 11 } } : undefined,
-      grid: { left: 8, right: 12, top: series.length > 1 ? 28 : 10, bottom: 30, containLabel: true },
+      grid: { left: 8, right: 12, top: series.length > 1 ? 28 : 10, bottom: 8, containLabel: true },
       xAxis: Object.assign({ type: "time", min: firstDate(d.series), max: lastDate(d.series) }, U.axisCommon(t),
         { splitLine: { show: false } }),
       yAxis: Object.assign({ type: d.log ? "log" : "value", scale: true, min: d.min, max: d.max }, U.axisCommon(t),
         { axisLabel: { color: t.muted, fontSize: 11, formatter: function (v) { return compact(v); } } }),
       tooltip: Object.assign(U.tooltipBase(t), { trigger: "axis", triggerOn: narrow(el) ? "click" : "mousemove|click",
         valueFormatter: function (v) { return fmt(v) + unit; } }),
-      dataZoom: zoom(el),
+      dataZoom: zoom(),
       series: series,
     }, true);
     register(inst, firstDate(d.series), lastDate(d.series));
@@ -128,7 +129,7 @@
       animation: false,
       legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: t.ink2, fontSize: 10 },
                 data: d.labels.concat(["Kurs"]) },
-      grid: { left: 8, right: 12, top: narrow(el) ? 48 : 28, bottom: 30, containLabel: true },
+      grid: { left: 8, right: 12, top: narrow(el) ? 48 : 28, bottom: 8, containLabel: true },
       xAxis: Object.assign({ type: "time", min: Date.parse(d.price[0][0]), max: Date.parse(d.price[d.price.length - 1][0]) },
         U.axisCommon(t), { splitLine: { show: false } }),
       yAxis: Object.assign({ type: "value", interval: 1, min: function (v) { return Math.floor(v.min); },
@@ -140,14 +141,62 @@
           if (!p) return "";
           return U.fdate(p.value[0]) + "<br><b>" + compact(Math.pow(10, p.value[1])) + "</b>";
         } }),
-      dataZoom: zoom(el),
+      dataZoom: zoom(),
       series: series,
     }, true);
     register(inst, Date.parse(d.price[0][0]), Date.parse(d.price[d.price.length - 1][0]));
   }
 
+  // -- Tacho (Angst & Gier) -----------------------------------------------------------------------
+  var ZONE = ["#d63b2f", "#f08a24", "#b9a43a", "#7cb342", "#2e9d4f"];  // extreme Angst … extreme Gier
+  function gauge(el, d) {
+    var t = U.tok();
+    var inst = U.getInstance(el);
+    var stops = d.zones.map(function (z, i) { return [z[0] / 100, ZONE[i]]; });
+    inst.setOption({
+      animation: false,
+      series: [{
+        type: "gauge", min: 0, max: 100, startAngle: 200, endAngle: -20, radius: "100%", center: ["50%", "62%"],
+        splitNumber: 4, axisLine: { lineStyle: { width: 14, color: stops } },
+        pointer: { length: "62%", width: 5, itemStyle: { color: t.ink } },
+        anchor: { show: true, size: 10, itemStyle: { color: t.ink } },
+        axisTick: { show: false }, splitLine: { length: 6, distance: 2, lineStyle: { color: t.surface, width: 2 } },
+        axisLabel: { distance: 16, color: t.muted, fontSize: 9 },
+        title: { show: false },
+        detail: { valueAnimation: false, offsetCenter: [0, "28%"], fontSize: 20, fontWeight: 700, color: t.ink,
+                  formatter: function (v) { return Math.round(v); } },
+        data: [{ value: d.value }],
+      }],
+    }, true);
+  }
+
   PC.register("ml", ml);
   PC.register("mlrainbow", rainbow);
+  PC.register("mlgauge", gauge);
+
+  // -- Erst zeichnen, wenn sichtbar (viele Graphen auf einer Seite – flüssig auch auf dem Handy) ---------------------
+  var io = ("IntersectionObserver" in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      start(e.target);
+    });
+  }, { rootMargin: "300px 0px" }) : null;
+  function start(el) {
+    if (el.dataset.chart) return;
+    el.dataset.chart = el.dataset.mlChart;
+    el._inited = true;  // charts.js initAll (nach htmx) soll ihn nicht ein zweites Mal laden
+    PC.reload(el);
+  }
+  function watch(root) {
+    (root || document).querySelectorAll("[data-ml-chart]").forEach(function (el) {
+      if (el.dataset.chart || el._mlWatched) return;
+      el._mlWatched = true;
+      if (io) io.observe(el); else start(el);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () { watch(document); });
+  document.addEventListener("htmx:afterSettle", function (e) { watch(e.target); });
 
   // -- Zeitraum-Schnellwahl (gilt für alle gekoppelten Charts) -------------------------------------
   function years(r) { return { "1J": 1, "3J": 3, "5J": 5, "10J": 10 }[r] || null; }
@@ -210,42 +259,59 @@
                  : "Reihe 2 um " + span + " zurück geschoben – prüft, ob sie Reihe 1 hinterherläuft.";
   }
   function initCompare(root) {
-    var all = null, mode = "werte";
+    var all = null, mode = "werte", w = 0, drag = null, pending = false, MAXW = 52;
     var selA = root.querySelector("#mlc-a"), selB = root.querySelector("#mlc-b");
-    var slider = root.querySelector("#mlc-shift"), out = root.querySelector("#mlc-shift-out");
+    var out = root.querySelector("#mlc-shift-out");
     var logBox = root.querySelector("#mlc-log"), corrEl = root.querySelector("#mlc-corr");
     var el = root.querySelector("#mlc-chart"), best = document.getElementById("mlc-best");
+    var cur = null;  // zuletzt gezeichnete Daten (für schnelles Nachzeichnen beim Ziehen)
     function byKey(k) { return all.filter(function (s) { return s.key === k; })[0]; }
     function normalize(data) {
       if (!data.length) return data;
       var base = data[0][1];
       return base ? data.map(function (p) { return [p[0], p[1] / base * 100]; }) : data;
     }
-    function draw() {
-      if (!all) return;
-      var a = byKey(selA.value), b = byKey(selB.value), w = parseInt(slider.value, 10) || 0;
-      out.textContent = w + (Math.abs(w) === 1 ? " Woche" : " Wochen");
-      root.querySelector("#mlc-shift-txt").textContent = weeksText(w);
+    function frame() {  // Reihe 2 mit Versatz w, Korrelation, Beschriftung
+      var a = byKey(selA.value), b = byKey(selB.value);
       var ya = yoy(a), yb = shift(yoy(b), w);
       var c = corr(ya, yb);
-      corrEl.innerHTML = "<b>Korrelation " + (c.r === null ? "–" : fmt(c.r, 2)) + "</b> – " + corrWord(c.r) +
-        " <span class='hint'>(Vorjahresveränderung, " + c.n + " Wochen)</span>";
       var da, db;
       if (mode === "yoy") { da = ya; db = yb; }
       else { da = a.data; db = shift(b.data, w); }
       if (mode === "100") { da = normalize(da); db = normalize(db); }
+      out.textContent = (w > 0 ? "+" : "") + w + (Math.abs(w) === 1 ? " Woche" : " Wochen");
+      root.querySelector("#mlc-shift-txt").textContent = weeksText(w);
+      corrEl.innerHTML = "<b>Korrelation " + (c.r === null ? "–" : fmt(c.r, 2)) + "</b> – " + corrWord(c.r) +
+        " <span class='hint'>(Vorjahresveränderung, " + c.n + " Wochen)</span>";
+      return { a: a, b: b, da: da, db: db, name2: "2: " + b.label + (w ? " (" + (w > 0 ? "+" : "") + w + " Wo.)" : "") };
+    }
+    function visibleRange(inst) {
+      try {
+        var dz = inst.getOption().dataZoom[0], ax = inst.getModel().getComponent("xAxis", 0).axis.scale.getExtent();
+        if (dz.startValue != null && dz.endValue != null) return [dz.startValue, dz.endValue];
+        return [ax[0] + (ax[1] - ax[0]) * dz.start / 100, ax[0] + (ax[1] - ax[0]) * dz.end / 100];
+      } catch (e) { return null; }
+    }
+    function draw() {
+      if (!all) return;
+      var f = frame();
       var t = U.tok();
-      var logA = logBox.checked && a.price && mode !== "yoy", logB = logBox.checked && b.price && mode !== "yoy";
+      var logA = logBox.checked && f.a.price && mode !== "yoy", logB = logBox.checked && f.b.price && mode !== "yoy";
       var two = mode === "werte";
       PC.ready().then(function () {
         var inst = compare.inst && !compare.inst.isDisposed() ? compare.inst : U.getInstance(el);
+        var keep = compare.inst === inst ? visibleRange(inst) : null;  // Zoom beim Umschalten behalten
         compare.inst = inst;
-        compare.xmax = Math.max(lastDate([{ data: da }]), lastDate([{ data: db }]));
-        var xmin = Math.max(da.length ? Date.parse(da[0][0]) : 0, db.length ? Date.parse(db[0][0]) : 0);
+        compare.xmax = Math.max(lastDate([{ data: f.da }]), lastDate([{ data: f.db }]));
+        var xmin = Math.max(f.da.length ? Date.parse(f.da[0][0]) : 0, f.db.length ? Date.parse(f.db[0][0]) : 0);
+        var dz = zoom();
+        dz[0].moveOnMouseMove = false;  // Ziehen verschiebt hier Reihe 2; Zoomen per Mausrad bzw. zwei Fingern
+        if (keep) { dz[0].startValue = keep[0]; dz[0].endValue = keep[1]; }
+        else { dz[0].startValue = Math.max(xmin, compare.xmax - 5 * 365.25 * 864e5); dz[0].endValue = compare.xmax; }  // Start: 5 Jahre
         inst.setOption({
           animation: false,
           legend: { top: 0, left: 0, textStyle: { color: t.ink2, fontSize: 11 } },
-          grid: { left: 8, right: 8, top: 30, bottom: 30, containLabel: true },
+          grid: { left: 8, right: 8, top: 30, bottom: 8, containLabel: true },
           xAxis: Object.assign({ type: "time", min: xmin || null }, U.axisCommon(t), { splitLine: { show: false } }),
           yAxis: [Object.assign({ type: logA || (logB && !two) ? "log" : "value", scale: true }, U.axisCommon(t),
                     { axisLabel: { color: t.s1, fontSize: 11, formatter: compact } }),
@@ -253,13 +319,57 @@
                     { splitLine: { show: false }, axisLabel: { color: t.s2, fontSize: 11, formatter: compact } })],
           tooltip: Object.assign(U.tooltipBase(t), { trigger: "axis", triggerOn: narrow(el) ? "click" : "mousemove|click",
             valueFormatter: function (v) { return fmt(v); } }),
-          dataZoom: zoom(el),
-          series: [{ name: "1: " + a.label, type: "line", data: da, showSymbol: false, yAxisIndex: 0, lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 } },
-                   { name: "2: " + b.label + (w ? " (" + (w > 0 ? "+" : "") + w + " Wo.)" : ""), type: "line", data: db, showSymbol: false,
-                     yAxisIndex: two ? 1 : 0, lineStyle: { width: 2, color: t.s2 }, itemStyle: { color: t.s2 } }],
+          dataZoom: dz,
+          series: [{ name: "1: " + f.a.label, type: "line", data: f.da, showSymbol: false, yAxisIndex: 0, lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 } },
+                   { name: f.name2, type: "line", data: f.db, showSymbol: false,
+                     yAxisIndex: two ? 1 : 0, lineStyle: { width: 3, color: t.s2 }, itemStyle: { color: t.s2 } }],
         }, true);
+        cur = f;
+        bindDrag(inst);
       });
     }
+    function redrawShift() {  // beim Ziehen: nur Reihe 2 und Texte (Zoom und Achsen bleiben)
+      pending = false;
+      if (!compare.inst || compare.inst.isDisposed()) return;
+      var f = frame();
+      compare.inst.setOption({ series: [{}, { name: f.name2, data: f.db }] });
+      cur = f;
+    }
+    function setShift(nw) {
+      nw = Math.max(-MAXW, Math.min(MAXW, nw));
+      if (nw === w) return;
+      w = nw;
+      if (!pending) { pending = true; requestAnimationFrame(redrawShift); }
+    }
+    function bindDrag(inst) {
+      if (inst._mlDrag) return;
+      inst._mlDrag = true;
+      var zr = inst.getZr();
+      var at = function (e) {  // Pixel → Datum (ms); bei reiner x-Achse liefert echarts eine Zahl
+        var v = inst.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
+        return Array.isArray(v) ? v[0] : +v;
+      };
+      zr.on("mousedown", function (e) {
+        if (!inst.containPixel("grid", [e.offsetX, e.offsetY])) return;
+        drag = { t0: at(e), w0: w };
+        el.classList.add("dragging");
+      });
+      zr.on("mousemove", function (e) {
+        if (!drag) return;
+        var t = at(e);
+        if (t == null || isNaN(t)) return;
+        setShift(drag.w0 + Math.round((t - drag.t0) / WEEK));
+      });
+      var end = function () { if (drag) { drag = null; el.classList.remove("dragging"); } };
+      zr.on("mouseup", end);
+      zr.on("globalout", end);
+    }
+    root.querySelectorAll("[data-shift]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var v = btn.dataset.shift;
+        setShift(v === "0" ? 0 : w + parseInt(v, 10));
+      });
+    });
     function loadBest() {
       best.innerHTML = "<p class='hint'>Wird berechnet …</p>";
       fetch("/marktlage/vergleich/versatz?a=" + encodeURIComponent(selA.value) + "&b=" + encodeURIComponent(selB.value),
@@ -289,7 +399,6 @@
         draw();
       });
     });
-    slider.addEventListener("input", draw);
     logBox.addEventListener("change", draw);
     [selA, selB].forEach(function (s) { s.addEventListener("change", function () { draw(); loadBest(); }); });
     fetch("/marktlage/vergleich/daten.json", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (res) {

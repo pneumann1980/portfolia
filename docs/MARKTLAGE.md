@@ -179,7 +179,8 @@ eher mit“, −0,2 bis +0,2 „eigenständig“, < −0,2 „läuft eher gegenl
 
 `/marktlage/vergleich`: zwei Reihen aus der festen Liste übereinander; „Werte“ (zwei y-Achsen), „auf 100 gesetzt“
 (erster sichtbarer Wert = 100), „Veränderung zum Vorjahr“; log-Achse für Preise wählbar. Zeitversatz −52 bis +52 Wochen
-(Schritt 1 Woche). Daten werden einmal als JSON geladen (Wochenbasis); Versatz, Normierung und die **Live-Korrelation**
+(Schritt 1 Woche): Reihe 2 (dicke Linie) im Chart ziehen – die Linie folgt dem Finger bzw. der Maus nach Datum –
+oder Knöpfe −1/+1 Woche und „0“. Startansicht: letzte 5 Jahre. Daten werden einmal als JSON geladen (Wochenbasis); Versatz, Normierung und die **Live-Korrelation**
 (Vorjahresveränderung beider Reihen, nie Niveaus: Preise und Geldmengen in %, Indizes/Zinsen als Differenz) rechnet der
 Browser. **Bester Versatz** (Server, `calc.lag_stability`): höchste Korrelation über die gesamte gemeinsame Historie
 und je rollierendem 3-Jahres-Fenster (jährlich verschoben, mindestens 104 Wochen); „stabil“, wenn alle Fenster
@@ -188,8 +189,9 @@ sie vorweg, ist die Korrelation dort hoch).
 
 ## Darstellung und Betrieb
 
-* Alle Zeit-Charts der Seite sind über echarts `connect` gekoppelt (Zoom/Verschieben gilt für alle), Schnellwahl
-  1 J./3 J./5 J./10 J./Max; auf schmalen Bildschirmen Zoom per Schieberegler, Tooltips per Tippen.
+* Alle Zeit-Charts der Seite sind nach Datum gekoppelt (Zoom/Verschieben gilt für alle), Schnellwahl
+  1 J./3 J./5 J./10 J./Max. Seit 0.124.2 ohne Schieberegler: Verschieben durch Ziehen im Chart, Zoomen mit Mausrad
+  oder zwei Fingern; senkrechtes Wischen scrollt weiter die Seite (`touch-action: pan-y`). Tooltips per Tippen.
 * Cache: Nach jedem Abruf werden Karten und Texte (`app_state['marktlage.cache']`) und die Vergleichsdaten
   (`marktlage.compare`) neu berechnet; die Seite rechnet nicht bei jedem Aufruf. Nur der erste Aufruf nach dem Update
   berechnet einmal, wenn Daten, aber noch kein Cache vorliegen. Ergebnis „bester Versatz“ je Paar bis zum nächsten
@@ -218,3 +220,14 @@ sie vorweg, ist die Korrelation dort hoch).
 | „veraltet“ auf der Trend-Karte nur nach der neuesten Reihe | je Reihe geprüft, ältestes Datum angezeigt |
 | Risiko Cboe: Feiertag oder noch nicht veröffentlicht | Seite meldet `optionsData: null` und den letzten Handelstag → dieser wird geladen; gespeichert nur unter dem Datum, das die Seite ausweist; kein Fehlerstatus |
 | Risiko gemeinsame Reihen mit Positionen | Marktlage-Kurse unter `marktlage:<Symbol>` (Migration 51 übernimmt vorhandene Daten; alte `yahoo:<Symbol>`-Zeilen werden einmalig entfernt, wenn keine Position und keine Watchlist sie nutzt) |
+
+## 0.124.2 – Darstellung
+
+* Karte: Zustand (Ampel-Badge, Richtung, Wert, Stand, Quelle) → Grafik → Text. Grafiken sind sofort sichtbar
+  (kein Aufklappen); „Was heißt das gerade?“, „Wenn es steigt …“ und „Wenn es fällt …“ stehen immer da.
+* Stimmung: Krypto- und Aktien-Angst-Index zusätzlich als Tacho (0–100, Zonen extreme Angst/Angst/neutral/Gier/
+  extreme Gier wie in den Stufen), darunter die Werte vor 1 Woche, 1 Monat, 1 Jahr (nächster Wert ≤ 7 Tage daneben).
+* Charts werden erst beim Hineinscrollen gezeichnet (IntersectionObserver), damit die lange Seite auf dem Handy
+  flüssig bleibt.
+* Grenze: Ziehen zum Verschieben und Zeitraum-Gesten liegen auf derselben Fläche; im Vergleich verschiebt Ziehen den
+  Versatz, der Zeitraum wird dort mit Mausrad/zwei Fingern oder der Schnellwahl geändert.

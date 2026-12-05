@@ -106,7 +106,7 @@ def test_page_shows_every_card_from_cache(client):
     for key in ("impuls", "kurve", "netto", "m2", "stable", "cfnai", "trend", "breite", "stimmung", "kanal"):
         assert escape(T.TITLE[key], quote=False) in html
     assert html.count("Was heißt das gerade?") >= 6 and "Quelle: FRED" in html and T.CRYPTO_SOURCE in html
-    assert 'data-chart="mlrainbow"' in html and 'data-chart="ml"' in html and "/static/js/marktlage.js" in html
+    assert 'data-ml-chart="mlrainbow"' in html and 'data-ml-chart="ml"' in html and "/static/js/marktlage.js" in html
     o = cache["overall"]
     assert len(o["layers"]) == 4 and o["sentence"].endswith(".") and o["watch"]
 
@@ -129,7 +129,7 @@ def test_compare_page_data_and_best_lag(client):
     seed(ctx)
     marktlage_service(ctx).refresh_cache()
     r = client.get("/marktlage/vergleich?a=m2&b=BTC-USD")
-    assert r.status_code == 200 and 'id="mlc-shift"' in r.text and T.COMPARE_HINT in r.text
+    assert r.status_code == 200 and 'data-shift="1"' in r.text and T.COMPARE_HINT in r.text
     data = client.get("/marktlage/vergleich/daten.json").json()
     assert [s["key"] for s in data["series"]] == [k for k, *_ in COMPARE]
     assert all(s["data"] for s in data["series"])

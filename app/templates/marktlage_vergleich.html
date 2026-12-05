@@ -17,9 +17,14 @@
     </div>
     <label class="hint"><input type="checkbox" id="mlc-log"> logarithmische Achse für Preise</label>
   </div>
-  <label class="field mt-8">Zeitversatz für Reihe 2: <output id="mlc-shift-out">0 Wochen</output>
-    <input type="range" id="mlc-shift" min="-52" max="52" step="1" value="0" aria-describedby="mlc-shift-txt"></label>
+  <div class="ml-shift mt-8" role="group" aria-label="Zeitversatz für Reihe 2">
+    <span>Zeitversatz Reihe 2: <b><output id="mlc-shift-out">0 Wochen</output></b></span>
+    <button type="button" class="btn sm ghost" data-shift="-1" aria-label="eine Woche zurück">−1 Wo.</button>
+    <button type="button" class="btn sm ghost" data-shift="1" aria-label="eine Woche vor">+1 Wo.</button>
+    <button type="button" class="btn sm ghost" data-shift="0">zurück auf 0</button>
+  </div>
   <p class="hint" id="mlc-shift-txt">Reihe 2 nicht verschoben.</p>
+  <p class="hint">Reihe 2 (dicke Linie) im Graphen mit Finger oder Maus nach links oder rechts ziehen; zoomen mit Mausrad oder zwei Fingern.</p>
   <p id="mlc-corr" class="ml-corr" aria-live="polite">Korrelation wird berechnet …</p>
   <div class="chart tall" id="mlc-chart" role="img" aria-label="Zwei Reihen im Vergleich"></div>
   <div class="row gap-6 ml-ranges" role="group" aria-label="Zeitraum"><span class="hint">Zeitraum:</span>{% for r in ('1J', '3J', '5J', '10J', 'Max') %}<button type="button" class="btn sm ghost" data-ml-range="{{ r }}">{{ r|replace('J', ' J.') }}</button>{% endfor %}</div>

@@ -1,7 +1,7 @@
 {# Eigene Positionen im Trend (ohne Ampelfarben, ohne Bezug zu Makrodaten) und Abstand des Portfolios zum Allzeithoch. #}
 <div id="ml-pf-dd">{% if dd %}<p class="mt-8"><b>Dein Portfolio:</b> {{ dd.text }} <span class="hint">(zeitgewichtet, ohne Ein- und Auszahlungen)</span></p>
   <script type="application/json" id="mlc-pf-dd">{{ dd.chart|tojson }}</script>
-  <div class="chart short ml-chart" data-chart="ml" data-inline="mlc-pf-dd" role="img" aria-label="Portfolio unter dem Hoch"></div>{% endif %}</div>
+  <div class="chart short ml-chart" data-ml-chart="ml" data-inline="mlc-pf-dd" role="img" aria-label="Portfolio unter dem Hoch"></div>{% endif %}</div>
 <div id="ml-pf-rows">
 <p class="hint">{{ T.POSITIONS_INTRO }}</p>
 {% if rows %}
