@@ -549,7 +549,8 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
     if not out_rows:
         return missing("stimmung", "markt", "Stimmungsdaten fehlen noch", "alternative.me, Yahoo")
     main = next((r for r in out_rows if r["name"] == "Aktien"), out_rows[0])
-    return card("stimmung", "markt", stage=main["stage"], value_text=num(main["value"], 0), date=main["date"],
+    return card("stimmung", "markt", stage=main["stage"], value_text=f"{main['name']} {num(main['value'], 0)}",
+                date=main["date"],
                 source="alternative.me (Krypto), Yahoo/Cboe (Aktien)", now=" ".join(r["text"] for r in out_rows),
                 up=T.UP_FEAR, down=T.DOWN_FEAR, rows=out_rows, lines=lines, notes=notes, charts=charts, gauges=gauges,
                 compare="fear_equity", stale=stale(date.fromisoformat(main["date"]), "t", today))
