@@ -21,10 +21,10 @@ from app.util.timeutil import iso, today_local
 
 log = logging.getLogger(__name__)
 CACHE_KEY = "marktlage.cache"
-CACHE_VERSION = 2  # 0.124.3: Karten enthalten Tachos (gauges) – alter Cache wird beim ersten Aufruf neu berechnet
+CACHE_VERSION = 3  # bei geändertem Karteninhalt erhöhen (0.124.3 Tachos, 0.124.5 Börsenkurse früher „veraltet“)
 _LAG_MEMO: dict[tuple[str, str], tuple[Any, dict[str, Any]]] = {}  # bester Versatz je Paar bis zum nächsten Cache
 # übliche Frequenz inkl. normalem Veröffentlichungsverzug (Tage) – „veraltet“ ab dem Doppelten
-USUAL_DAYS = {"d": 4, "w": 12, "m": 60, "q": 125}
+USUAL_DAYS = {"t": 2, "d": 4, "w": 12, "m": 60, "q": 125}  # t: Börsenkurse (0.124.5) – veraltet nach > 4 Tagen
 SOURCE = {"fred": "FRED (St. Louis Fed)", "yahoo": "Yahoo Finance", "fng": T.CRYPTO_SOURCE.replace("Quelle: ", ""),
           "stable": "DefiLlama", "cboe": "Cboe"}
 
@@ -394,7 +394,7 @@ def card_trend(data: Data, today: date) -> dict[str, Any]:
             continue
         r["sym"] = sym
         rd = date.fromisoformat(r["date"])
-        if stale(rd, "d", today):  # 0.124.1: je Reihe (veraltetes Bitcoin geht nicht hinter aktuellen Indizes unter)
+        if stale(rd, "t", today):  # 0.124.1: je Reihe (veraltetes Bitcoin geht nicht hinter aktuellen Indizes unter)
             r["text"] += " " + _fill(T.STALE, datum=date_de(rd)).capitalize() + "."
             r["stale"] = True
         rows.append(r)
@@ -482,7 +482,7 @@ def card_breadth(data: Data, today: date) -> dict[str, Any]:
     return card("breite", "markt", stage=st.as_dict(), value_text=num(t["distance"], 1, sign=True) + " % zur Linie",
                 date=_iso(d), source=SOURCE["yahoo"], direction=direction, arrow=arrow(direction), now=now,
                 up=T.UP_BREITE, down=T.DOWN_BREITE, chart=chart, compare=None, pending=pending,
-                stale=stale(d, "d", today))
+                stale=stale(d, "t", today))
 
 
 def card_mood(data: Data, today: date) -> dict[str, Any]:
@@ -504,7 +504,7 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
                          (f" Das ist {extra}." if extra else ""), "source": T.CRYPTO_SOURCE})
         extreme_fear |= st.key == "extreme_angst"
         extreme_greed |= st.key == "extreme_gier"
-        gauges.append(_gauge(fng, "Krypto", st.word, T.CRYPTO_SOURCE))
+        gauges.append(_gauge(fng, "Krypto", st.word, T.CRYPTO_SOURCE, today, "d"))
         charts.append({"kind": "line", "title": "Krypto-Angst-Index (1 Jahr)", "marks": [25, 75], "unit": "",
                        "series": [{"name": "Krypto Fear & Greed", "data": thin(fng, today - timedelta(days=366),
                                                                                False, 0)}]})
@@ -527,7 +527,7 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
                          (" " + _pend(st, cur) if pending else ""), "pending": pending})
         extreme_fear |= v < 25
         extreme_greed |= v > 75
-        gauges.append(_gauge(fg["series"], "Aktien", cur.word, "eigener Index"))
+        gauges.append(_gauge(fg["series"], "Aktien", cur.word, "eigener Index", today, "t"))
         charts.append({"kind": "line", "title": "Aktien-Angst-Index (1 Jahr)", "marks": [25, 75], "unit": "",
                        "series": [{"name": "Aktien-Angst-&-Gier",
                                    "data": thin(fg["series"], today - timedelta(days=366), False, 0)}]})
@@ -552,18 +552,20 @@ def card_mood(data: Data, today: date) -> dict[str, Any]:
     return card("stimmung", "markt", stage=main["stage"], value_text=num(main["value"], 0), date=main["date"],
                 source="alternative.me (Krypto), Yahoo/Cboe (Aktien)", now=" ".join(r["text"] for r in out_rows),
                 up=T.UP_FEAR, down=T.DOWN_FEAR, rows=out_rows, lines=lines, notes=notes, charts=charts, gauges=gauges,
-                compare="fear_equity", stale=stale(date.fromisoformat(main["date"]), "d", today))
+                compare="fear_equity", stale=stale(date.fromisoformat(main["date"]), "t", today))
 
 
 GAUGE_BACK = (("vor 1 Woche", 7), ("vor 1 Monat", 30), ("vor 1 Jahr", 365))
 
 
-def _gauge(s: C.Series, title: str, word: str, note: str) -> dict[str, Any]:
+def _gauge(s: C.Series, title: str, word: str, note: str, today: date | None = None, freq: str = "d"
+           ) -> dict[str, Any]:
     """Tacho (0.124.2): aktueller Wert mit Wort (Stufe des aktuellen Werts) und Vergleichswerte von früher."""
     d, v = s[-1]
     then = [{"label": lbl, "value": round(x)} for lbl, days in GAUGE_BACK
             if (x := C.value_at(s, d - timedelta(days=days), 7)) is not None]
     return {"kind": "gauge", "title": title, "value": round(v, 1), "word": word, "note": note, "date": _iso(d),
+            "stale": stale(d, freq, today) if today else False,
             "then": then, "zones": [[25, "extreme Angst"], [45, "Angst"], [55, "neutral"], [75, "Gier"],
                                     [100, "extreme Gier"]]}
 
@@ -627,7 +629,7 @@ def card_corr(data: Data, today: date) -> dict[str, Any]:
     chart = {"kind": "line", "series": series, "marks": [0.5, 0.2, -0.2], "unit": "", "min": -1, "max": 1}
     return card("korrelation", "markt", stage=main["stage"], value_text=num(main["value"], 2, sign=True),
                 date=main["date"], source=SOURCE["yahoo"], now=" ".join(r["text"] for r in rows), rows=rows,
-                chart=chart, notes=[T.CORR_NOTE], stale=stale(date.fromisoformat(main["date"]), "d", today),
+                chart=chart, notes=[T.CORR_NOTE], stale=stale(date.fromisoformat(main["date"]), "t", today),
                 compare="BTC-USD")
 
 

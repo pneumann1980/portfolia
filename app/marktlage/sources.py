@@ -20,7 +20,9 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as dtime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.util.http import HttpError, SourceGuard, request_with_retry
 from app.util.timeutil import iso, today_local
@@ -55,6 +57,21 @@ FULL_START = {"BTC-USD": date(2014, 9, 1)}
 def series_key(sym: str) -> str:
     """Kursreihe eines Marktlage-Symbols in ``price_daily`` – eigener Name, nie die Reihe einer Position (0.124.1)."""
     return f"marktlage:{sym}"
+
+
+NEW_YORK = ZoneInfo("America/New_York")
+SETTLED_NY = dtime(17, 15)  # 0.124.5: Tag fertig nach Börsenschluss (16:00) und Abrechnung (Futures 17:00)
+
+
+def complete_bars(sym: str, bars: list[Any], now: datetime | None = None) -> list[Any]:
+    """Nur abgeschlossene Tage speichern (0.124.5): ein während des Handels abgerufener Wert ist kein Schlusskurs.
+    Bitcoin: Tag nach UTC (Yahoo-Tageskerze), erst am Folgetag vollständig; übrige: Handelstag New York ab 17:15."""
+    now = now or datetime.now(UTC)
+    if sym.endswith("-USD"):
+        return [b for b in bars if b.date < now.astimezone(UTC).date()]
+    ny = now.astimezone(NEW_YORK)
+    last_ok = ny.date() if ny.time() >= SETTLED_NY else ny.date() - timedelta(days=1)
+    return [b for b in bars if b.date <= last_ok]
 
 
 YAHOO = ("^NDX", "^GSPC", "BTC-USD", "GC=F", "DX-Y.NYB", "^VIX", "^VIX3M", "SPY", "TLT", "HYG", "IEF", "RSP")
@@ -445,6 +462,7 @@ class Fetcher:
                 start = FULL_START.get(sym, date(1970, 1, 1)) if full or last is None else \
                     date.fromisoformat(str(last["date"])) - timedelta(days=7)
                 bars, ccy = prov.history(sym, start, today)
+                bars = complete_bars(sym, bars)
                 store.upsert_daily(series, bars, "yahoo", ccy)
                 self.guard.success(f"yahoo:marktlage:{sym}", "macro", f"Yahoo {sym}", items=len(bars))
                 res["ok"].append(sym)

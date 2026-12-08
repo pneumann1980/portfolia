@@ -20,7 +20,7 @@
 {% set o = c.overall %}
 <section class="card ml-head" aria-labelledby="ml-gesamt">
   <div class="card-head"><h2 id="ml-gesamt">Gesamtbild</h2><span class="hint">berechnet {{ c.computed_at|datetime_de }}</span></div>
-  <ul class="ml-layers">{% for l in o.layers %}<li class="ml-layer"><span class="badge {{ tone_cls(l.tone) }}"><span aria-hidden="true">{{ l.symbol }}</span> {{ l.word }}</span><span class="ml-layer-name">{{ l.label }}</span></li>{% endfor %}</ul>
+  <ul class="ml-layers">{% for l in o.layers %}<li class="ml-layer"><span class="ml-layer-name">{{ l.label }}</span><span class="badge {{ tone_cls(l.tone) }}"><span aria-hidden="true">{{ l.symbol }}</span> {{ l.word }}</span></li>{% endfor %}</ul>
   <p class="ml-sentence">{{ o.sentence }}</p>
   {% if o.crypto %}<p class="hint">{{ o.crypto }}</p>{% endif %}
   <p><b>Was das bedeutet:</b> {{ o.meaning }}</p>
@@ -59,7 +59,7 @@
 
 <details class="box mt-16" id="quellen"><summary>Quellen und Abruf</summary>
   <ul class="ml-sources">{% for s in c.sources %}<li><span class="badge {{ 'good' if s.ok else 'crit' }}">{{ 'ok' if s.ok else 'Fehler' }}</span> {{ s.name }}{% if s.last %} <span class="hint">· zuletzt {{ s.last|datetime_de }}</span>{% endif %}{% if not s.ok and s.error %} <span class="hint">· {{ s.error }}</span>{% endif %}</li>{% else %}<li class="hint">Noch kein Abruf.</li>{% endfor %}</ul>
-  <p class="hint">FRED täglich 23:15, Cboe werktags 23:30, alternative.me, DefiLlama und Yahoo täglich 02:30. Anfragen enthalten nur Reihen-IDs und Symbole, nie Bestände.</p>
+  <p class="hint">FRED täglich 23:15, Cboe werktags 23:30, Yahoo werktags 23:45 und täglich 02:30, alternative.me und DefiLlama täglich 02:30. Anfragen enthalten nur Reihen-IDs und Symbole, nie Bestände.</p>
   <div class="row gap-8">
     <form method="post" action="/marktlage/aktualisieren"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn sm" type="submit">Jetzt abrufen</button></form>
     <form method="post" action="/marktlage/einstellungen" class="row gap-6"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
