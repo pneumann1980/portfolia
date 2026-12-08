@@ -1385,10 +1385,12 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 
 /* -- Marktlage (0.124) ------------------------------------------------------------------------------ */
 .ml-disclaimer { margin: 0 0 var(--sp-12); }
-.ml-layers { list-style: none; padding: 0; margin: 0 0 var(--sp-12); display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); }
-.ml-layer { display: flex; flex-direction: column; gap: var(--sp-4); }
-.ml-layer .badge { align-self: flex-start; font-size: var(--fs-md); }
-.ml-layer-name { font-size: var(--fs-sm); color: var(--ink-2); }
+/* 0.124.5: Ebene und Ampel nebeneinander (Zeile je Ebene, Reihenfolge der Kette); ab 720 px zwei Spalten */
+.ml-layers { list-style: none; padding: 0; margin: 0 0 var(--sp-12); display: grid; grid-template-columns: 1fr; gap: var(--sp-6); }
+.ml-layer { display: grid; grid-template-columns: minmax(0, 10.5em) auto; align-items: center; justify-content: start; gap: var(--sp-8); }
+.ml-layer .badge { justify-self: start; font-size: var(--fs-md); white-space: nowrap; }
+.ml-layer-name { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+@media (min-width: 720px) { .ml-layers { grid-template-columns: 1fr 1fr; column-gap: var(--sp-24); } }
 .ml-sentence { font-weight: var(--fw-semi); }
 .ml-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin-top: var(--sp-8); }
 /* 0.124.3: Knöpfe bleiben als Gruppe in einer Zeile; bei Platzmangel rückt nur die Beschriftung darüber */
@@ -1425,5 +1427,4 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .ml-dash { margin-bottom: var(--sp-12); }
 @media (min-width: 900px) {
   .ml-grid { grid-template-columns: 1fr 1fr; }
-  .ml-layers { grid-template-columns: repeat(4, 1fr); }
 }

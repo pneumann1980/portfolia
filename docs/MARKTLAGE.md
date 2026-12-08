@@ -15,7 +15,7 @@ Gesamtbild, Cache, Vergleich, eigene Positionen), `module.py` (Routen, Jobs).
 | Quelle | Reihen | Abruf | Ablage |
 |---|---|---|---|
 | FRED (St. Louis Fed) | `DTWEXBGS`, `DGS10`, `DCOILWTICO`, `BAA10Y`, `T10Y2Y`, `NFCI`, `WALCL`, `WDTGAL`, `RRPONTSYD`, `M2SL`, `GDP`, `CFNAI` | täglich 23:15, inkrementell | `macro_series` (`fred:<ID>`) |
-| Yahoo Finance | `^NDX`, `^GSPC`, `BTC-USD`, `GC=F`, `DX-Y.NYB`, `^VIX`, `^VIX3M`, `SPY`, `TLT`, `HYG`, `IEF`, `RSP` | täglich 02:30; einmalig gesamte Historie | `price_daily` (`yahoo:<Symbol>`) |
+| Yahoo Finance | `^NDX`, `^GSPC`, `BTC-USD`, `GC=F`, `DX-Y.NYB`, `^VIX`, `^VIX3M`, `SPY`, `TLT`, `HYG`, `IEF`, `RSP` | täglich 02:30 und werktags 23:45 (nur abgeschlossene Tage); einmalig gesamte Historie | `price_daily` (`marktlage:<Symbol>`) |
 | alternative.me | Crypto Fear & Greed (ab 2018, mit Einstufung) | täglich 02:30 | `macro_series` (`fng:crypto`) |
 | DefiLlama | an den US-Dollar gekoppelte Stablecoins (`totalCirculatingUSD.peggedUSD`) | täglich 02:30 | `macro_series` (`stable:usd`) |
 | Cboe | Total Put/Call (Tageswert der Statistikseite; Archiv bis 04.10.2019) | werktags 23:30; Archiv einmalig | `macro_series` (`cboe:pc_total`) |
@@ -251,3 +251,16 @@ Seite baut von „Zustand“ zu „Ursache“ zu „langer Sicht“ auf:
 
 Grenze: Die Stimmung oben zeigt die aktuelle Lage der Anleger, nicht die künftige Richtung; extreme Werte halten oft
 an. Der Hinweis „kein verlässliches Kaufsignal“ bleibt auf der Karte.
+
+## 0.124.5 – Aktualität und Gesamtbild
+
+* Zweiter Yahoo-Abruf werktags 23:45 (nach US-Börsenschluss) zusätzlich zu 02:30: der Handelstag steht noch am selben
+  Abend da; fällt ein Lauf aus, gibt es eine zweite Gelegenheit.
+* Nur abgeschlossene Tage werden gespeichert: Börsenwerte ab 17:15 New Yorker Zeit (Schluss 16:00, Futures-Abrechnung
+  17:00), Bitcoin erst nach Ende des UTC-Tages. Ein „Jetzt abrufen“ während des Handels speichert keinen Zwischenstand
+  mehr als Schlusskurs.
+* „veraltet“ für Börsenkurse (Trend, Breite, Aktien-Angst-Index, Korrelation) schon nach mehr als 4 Tagen statt 8
+  (Wochenende plus ein Feiertag bleiben unmarkiert). FRED-Tagesreihen behalten 8 Tage (veröffentlichen mit Verzug).
+* Tachos zeigen ihren eigenen Stand und ggf. „veraltet“ – Krypto und Aktien können unterschiedlich aktuell sein.
+* Gesamtbild: Ebene und Ampel nebeneinander, eine Zeile je Ebene (ab 720 px zwei Spalten).
+* Cache-Version 3.

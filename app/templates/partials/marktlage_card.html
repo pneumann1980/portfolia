@@ -12,7 +12,8 @@
     <script type="application/json" id="{{ cid }}">{{ g|tojson }}</script>
     <div class="ml-gauge" data-ml-chart="mlgauge" data-inline="{{ cid }}" role="img" aria-label="{{ g.title }}: {{ g.value|round|int }} von 100 – {{ g.word }}"></div>
     <figcaption><b>{{ g.title }}</b> · {{ g.word }}<br><span class="hint">{% for t in g.then %}{{ t.label }}: <b class="mono">{{ t.value }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</span>
-      <br><span class="hint">{{ g.note }}</span></figcaption>
+      <br><span class="hint">{{ g.note }}{% if g.date %} · Stand {{ g.date|date_de }}{% endif %}</span>
+      {% if g.stale %}<br><span class="badge warn">veraltet</span>{% endif %}</figcaption>
   </figure>
 {% endmacro %}
 {% macro ml_card(c) %}

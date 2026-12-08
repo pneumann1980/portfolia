@@ -93,6 +93,15 @@ def job_daily(ctx: Any) -> dict[str, Any]:
                    ("yahoo", f.yahoo), ("cache", marktlage_service(ctx).refresh_cache)])
 
 
+def job_evening(ctx: Any) -> dict[str, Any]:
+    """0.124.5: zweiter Kursabruf nach US-Börsenschluss (werktags 23:45) – der Tag steht noch am selben Abend da, und
+    fällt der Nachtabruf (02:30) aus, gibt es eine zweite Gelegenheit."""
+    if (s := _skip(ctx)) is not None:
+        return s
+    f = Fetcher(ctx)
+    return _steps([("yahoo", f.yahoo), ("cache", marktlage_service(ctx).refresh_cache)])
+
+
 def job_initial(ctx: Any, force: bool = False) -> dict[str, Any]:
     """Einmalig: gesamte Historie aller Reihen laden (Yahoo „max“, FRED vollständig, Archiv Put/Call)."""
     if (s := _skip(ctx)) is not None:
@@ -114,6 +123,8 @@ def _register_jobs(s: Scheduler) -> None:
     s.register("marktlage_fred", job_fred, CronTrigger(hour=23, minute=15), executor="marktlage")
     s.register("marktlage_cboe", job_cboe, CronTrigger(day_of_week="mon-fri", hour=23, minute=30), executor="marktlage")
     s.register("marktlage_daily", job_daily, CronTrigger(hour=2, minute=30), executor="marktlage")
+    s.register("marktlage_evening", job_evening, CronTrigger(day_of_week="mon-fri", hour=23, minute=45),
+               executor="marktlage")
     s.register("marktlage_initial", job_initial, None, executor="marktlage")
 
 

@@ -114,3 +114,56 @@ def test_order_now_then_why_then_long_term(client):
     for key in ("impuls", "kurve", "netto", "m2", "stable", "cfnai", "trend", "ath", "breite", "stimmung", "kanal",
                 "korrelation"):
         assert html.count(f'id="ml-{key}"') == 1, key  # jede Karte genau einmal
+
+
+# ---- 0.124.5: Aktualität ------------------------------------------------------------------------------------------
+
+def test_complete_bars_drop_unfinished_days():
+    from datetime import UTC, date, datetime
+
+    from app.marktlage.sources import complete_bars
+    from app.prices.models import Bar
+
+    bars = [Bar(date=date(2026, 12, d), close=1.0) for d in (4, 7, 8)]
+    during = datetime(2026, 12, 8, 16, 0, tzinfo=UTC)  # 11:00 New York: 08.12. läuft noch
+    assert [b.date.day for b in complete_bars("^GSPC", bars, during)] == [4, 7]
+    after = datetime(2026, 12, 8, 22, 45, tzinfo=UTC)  # 17:45 New York: 08.12. abgeschlossen
+    assert [b.date.day for b in complete_bars("^GSPC", bars, after)] == [4, 7, 8]
+    night = datetime(2026, 12, 8, 1, 30, tzinfo=UTC)  # 02:30 Berlin: Montag 07.12. fertig
+    assert [b.date.day for b in complete_bars("^GSPC", bars, night)] == [4, 7]
+    assert [b.date.day for b in complete_bars("BTC-USD", bars, after)] == [4, 7]  # UTC-Tag 08.12. noch offen
+
+
+def test_evening_job_registered_and_skips_demo(client):
+    from app.marktlage import module as M
+
+    assert "skipped" in M.job_evening(client.app.state.ctx)
+    seen: dict[str, object] = {}
+
+    class FakeScheduler:
+        def register(self, name, fn, trigger, executor=None):
+            seen[name] = trigger
+
+    M._register_jobs(FakeScheduler())  # type: ignore[arg-type]
+    trig = str(seen["marktlage_evening"])
+    assert "mon-fri" in trig and "hour='23'" in trig and "minute='45'" in trig
+
+
+def test_stale_market_data_flagged_after_four_days():
+    from datetime import date
+
+    from app.marktlage.service import stale
+
+    tue = date(2026, 12, 8)
+    assert not stale(date(2026, 12, 4), "t", tue)  # Freitag → Dienstag (Montag Feiertag möglich)
+    assert stale(date(2026, 12, 3), "t", tue)
+    assert not stale(date(2026, 12, 3), "d", tue)  # FRED-Tagesreihen behalten die großzügigere Regel
+
+
+def test_layers_label_beside_badge(client):
+    seed(client.app.state.ctx)
+    marktlage_service(client.app.state.ctx).refresh_cache()
+    html = client.get("/marktlage").text
+    li = re.search(r'<li class="ml-layer">(.*?)</li>', html).group(1)
+    assert li.index("ml-layer-name") < li.index("badge")
+    assert "Stand " in html and 'data-ml-chart="mlgauge"' in html

@@ -1981,7 +1981,7 @@ Marktumfelds – keine Anlageberatung und kein Zeitpunktsignal.* Keine KI, keine
   Infoseite `/marktlage/hilfe`. Alle Charts zoomen gemeinsam – Verschieben durch Ziehen im Chart, Zoomen mit Mausrad
   oder zwei Fingern; im Vergleich wird Reihe 2 direkt im Chart verschoben. Stimmung zusätzlich als Tacho.
 * **Quellen:** FRED, Yahoo, alternative.me, DefiLlama, Cboe – kostenlos, Anfragen nur mit Reihen-IDs bzw. Symbolen.
-  Abruf FRED 23:15, Cboe werktags 23:30, übrige 02:30; beim ersten Start einmal die gesamte Historie. FRED-Einheiten
+  Abruf FRED 23:15, Cboe werktags 23:30, Yahoo zusätzlich werktags 23:45, übrige 02:30; beim ersten Start einmal die gesamte Historie. FRED-Einheiten
   werden gegen die Metadaten geprüft (Abweichung → „Reihe fehlerhaft“ statt falscher Zahlen).
 * Zustände wechseln erst nach drei Beobachtungen in Folge (gegen Flackern); veraltete Werte sind gelb markiert. Fällt
   eine Quelle aus, bleibt die Seite mit den übrigen Kennzahlen benutzbar.
