@@ -99,7 +99,8 @@ def test_treemap_split_threshold_per_segment_and_toggle(client):
     html = client.get("/").text
     assert "data-tm-split" in html and 'data-split="1"' in html and "data-tm-controls" in html
     # 0.124.7: kurze Farb-Beschriftung, damit beide Leisten mobil in eine Zeile passen
-    assert '>24h</button>' in html and '>Gesamt</button>' in html and "Farbe: 24h<" not in html
+    assert '#i-clock"/></svg>24h</button>' in html and '#i-sigma"/></svg>Gesamt</button>' in html
+    assert "Farbe: 24h<" not in html
     # 0.124.8: Gemeinsam/Getrennt als Kachel-Icons, Name bleibt für Screenreader und Tooltip
     assert '#i-tm-joint' in html and '#i-tm-split' in html and 'id="i-tm-split"' in html
     assert 'aria-label="Gemeinsam"' in html and 'aria-label="Getrennt"' in html
