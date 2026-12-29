@@ -80,6 +80,28 @@ def test_treemap_color_modes_and_small_positions(client):
     assert 'data-mode="treemap"' in html and "data-tm-color" in html
 
 
+def test_treemap_split_threshold_per_segment_and_toggle(client):
+    """0.124.6: „Getrennt“ – je Segment eine Treemap; „Sonstige“ nach Anteil am Segment, Gewicht am Segment dabei."""
+    joint = client.get("/api/treemap").json()
+    assert joint["split"] is False
+    full = client.get("/api/treemap?expand=all&split=1").json()
+    assert full["split"] is True and len(full["data"]) >= 2
+    for g in full["data"]:
+        assert abs(sum(n["seg_weight"] for n in g["children"]) - 100) < 0.01
+        assert all(0 < n["seg_weight"] <= 100 and n["weight"] <= n["seg_weight"] + 1e-9 for n in g["children"])
+    # Schwelle zwischen Depot- und Segmentanteil einer Position: gemeinsam „Sonstige“, getrennt einzeln
+    pick = next(n for g in full["data"] for n in g["children"] if n["seg_weight"] - n["weight"] > 2)
+    c = ctx(client)
+    c.settings.set("allocation.other_threshold_pct", (pick["weight"] + pick["seg_weight"]) / 2)
+    names = lambda d: {n["name"] for g in d["data"] for n in g["children"]}  # noqa: E731
+    assert pick["name"] not in names(client.get("/api/treemap").json())
+    assert pick["name"] in names(client.get("/api/treemap?split=1").json())
+    html = client.get("/").text
+    assert "data-tm-split" in html and 'data-split="1"' in html and "data-tm-controls" in html
+    js = client.get("/static/js/charts.js").text
+    assert '"color", "split"' in js and "tmBaseHeight" in js
+
+
 def test_asset_detail_ranges_and_quick_buttons(client):
     html = client.get("/asset/BTC").text
     for r in ("1T", "7T", "1M", "3M", "1J", "MAX"):
