@@ -99,7 +99,7 @@ def test_treemap_split_threshold_per_segment_and_toggle(client):
     html = client.get("/").text
     assert "data-tm-split" in html and 'data-split="1"' in html and "data-tm-controls" in html
     # 0.124.7: kurze Farb-Beschriftung, damit beide Leisten mobil in eine Zeile passen
-    assert '>24h</button>' in html and '>G/V gesamt</button>' in html and "Farbe: 24h<" not in html
+    assert '>24h</button>' in html and '>Gesamt</button>' in html and "Farbe: 24h<" not in html
     js = client.get("/static/js/charts.js").text
     assert '"color", "split"' in js and "tmBaseHeight" in js
 
