@@ -243,7 +243,8 @@ Ausprobieren ohne Internet: `DEMO_MODE=true` (deutlich gekennzeichnete synthetis
   Positionen unter der Schwelle (*Einstellungen*, Standard 1 %) je Segment als „Sonstige (n)“, per Klick aufklappbar.
   Umschalter **Gemeinsam | Getrennt** (0.124.6): „Getrennt“ zeigt Aktien und Krypto je in einer eigenen Treemap
   untereinander (Fläche relativ zum Bereich, „Sonstige“ nach Anteil am Bereich, Tooltip mit Gewicht am Bereich und
-  am Depot); die Wahl bleibt im Browser gespeichert.
+  am Depot); die Wahl bleibt im Browser gespeichert. Farbwahl kurz „24h | G/V gesamt“ (0.124.7), damit beide
+  Leisten auch auf dem Handy in eine Zeile passen.
 * **Positionsdetail:** Zeiträume 1T | 7T | 1M | 3M | 1J | MAX, Linie oder Kerzen, Kauf-/Verkaufsmarker,
   Einstandslinie, Kennzahlen (Bestand, Investiert, Ø Einstand, Gewinn/Verlust), Kursqualität und
   **Schnellkauf/-verkauf** ([−]/[+], auch in der Positionsliste).
