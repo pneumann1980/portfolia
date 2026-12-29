@@ -108,6 +108,20 @@ def test_treemap_split_threshold_per_segment_and_toggle(client):
     assert '"color", "split"' in js and "tmBaseHeight" in js
 
 
+def test_icons_menu_and_toggles(client):
+    """0.124.8: eigene Menü-Icons (Konten, Watchlist) und Icon-Umschalter; Namen bleiben für Screenreader/Tooltip."""
+    html = client.get("/").text
+    for sym in ("wallet", "star", "sunburst", "donut", "line", "candles", "table", "sparkle", "doc", "stack"):
+        assert f'id="i-{sym}"' in html
+    assert 'href="/accounts"' in html and "#i-wallet" in html and "#i-star" in html
+    for name in ("Sunburst", "Donut", "Treemap"):
+        assert f'aria-label="{name}"' in html
+    pos = client.get("/positions").text
+    assert "#i-table" in pos and '<span class="t">Tabelle</span></a>' in pos and 'aria-label="Tabelle"' in pos
+    det = client.get("/asset/BTC").text
+    assert 'aria-label="Linie"' in det and 'aria-label="Kerzen"' in det and "#i-candles" in det
+
+
 def test_asset_detail_ranges_and_quick_buttons(client):
     html = client.get("/asset/BTC").text
     for r in ("1T", "7T", "1M", "3M", "1J", "MAX"):

@@ -62,9 +62,9 @@
     <div class="card-head">
       <h2 id="alloc-h">Allokation</h2>
       <div class="seg" role="group" aria-label="Diagrammtyp" data-alloc-toggle>
-        <button type="button" data-mode="sunburst" aria-pressed="true">Sunburst</button>
-        <button type="button" data-mode="donut" aria-pressed="false">Donut</button>
-        <button type="button" data-mode="treemap" aria-pressed="false">Treemap</button>
+        <button type="button" class="seg-ic" data-mode="sunburst" aria-pressed="true" aria-label="Sunburst" title="Sunburst: Segment, Kategorie, Position als Ringe"><svg aria-hidden="true"><use href="#i-sunburst"/></svg></button>
+        <button type="button" class="seg-ic" data-mode="donut" aria-pressed="false" aria-label="Donut" title="Donut: eine Ebene als Ring"><svg aria-hidden="true"><use href="#i-donut"/></svg></button>
+        <button type="button" class="seg-ic" data-mode="treemap" aria-pressed="false" aria-label="Treemap" title="Treemap: Fläche = Positionswert"><svg aria-hidden="true"><use href="#i-tm-joint"/></svg></button>
       </div>
     </div>
     <div class="tm-controls mb-6" data-tm-controls style="display:none">
@@ -142,11 +142,11 @@
     {% if top and top.analyzed %}
     <div class="card-head news-head"><h2 id="news-h">Top-News</h2>
       <div class="row">
-        <div class="seg" role="group" aria-label="Ansicht der News" data-news-switch>
-          <button type="button" data-news-view="ki" aria-pressed="true">KI-Auswertung</button>
-          <button type="button" data-news-view="orig" aria-pressed="false">Original</button>
+        <div class="seg seg-icon-text" role="group" aria-label="Ansicht der News" data-news-switch>
+          <button type="button" data-news-view="ki" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sparkle"/></svg>KI-Auswertung</button>
+          <button type="button" data-news-view="orig" aria-pressed="false"><svg aria-hidden="true"><use href="#i-doc"/></svg>Original</button>
         </div>
-        <a class="btn sm ghost" href="/news">Alle</a></div></div>
+        <a class="btn sm ghost" href="/news"><svg width="16" height="16" aria-hidden="true"><use href="#i-stack"/></svg>Alle</a></div></div>
     <div class="nv nv-ki">
       {% if top.degraded %}<div class="alert warn" role="status"><span class="icon">!</span><div>KI-Auswertung derzeit eingeschränkt – {{ top.reason }} Angezeigt werden die neuesten Meldungen; vorhandene Analysen erscheinen als Zusatz.</div></div>{% endif %}
       {% include "partials/news_top.html" %}

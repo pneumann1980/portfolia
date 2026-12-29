@@ -380,8 +380,10 @@ tfoot td { font-weight: var(--fw-semi); border-bottom: 0; }
 .tm-controls { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-8); }
 .seg button.seg-ic { display: inline-flex; align-items: center; justify-content: center; padding-left: var(--sp-10); padding-right: var(--sp-10); }
 .seg button.seg-ic svg { width: 18px; height: 18px; }
-.seg-icon-text button { display: inline-flex; align-items: center; gap: var(--sp-4); }
-.seg-icon-text button svg { width: 16px; height: 16px; flex: none; }
+.seg-icon-text button, .seg-icon-text a { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.seg-icon-text button svg, .seg-icon-text a svg { width: 16px; height: 16px; flex: none; }
+@media (min-width: 700px) { .filters .seg-ic-sm { grid-column: span 2; justify-self: start; } }  /* Icon + Text passt nicht in eine Filterspalte */
+@media (max-width: 699px) { .seg-ic-sm { justify-self: start; } .seg-ic-sm .t { display: none; } .seg-ic-sm a svg, .seg-ic-sm button svg { width: 18px; height: 18px; } }  /* mobil nur Icon */
 .chart.loading { opacity: 0.55; transition: opacity .2s; }
 @media (max-width: 699px) { .chart { height: 290px; } .chart.tall { height: 360px; } }
 .chart-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-2); font-size: var(--fs-md); text-align: center; padding: var(--sp-16); }

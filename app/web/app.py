@@ -28,10 +28,10 @@ STATIC_DIR = BASE / "static"
 NAV = [
     ("dashboard", "/", "Übersicht", "home"),
     ("positions", "/positions", "Positionen", "list"),
-    ("watchlist", "/watchlist", "Watchlist", "eye"),  # 0.115: eine Tabelle – Listen, Beobachtetes, Vorschläge
+    ("watchlist", "/watchlist", "Watchlist", "star"),  # 0.115: eine Tabelle – Listen, Beobachtetes, Vorschläge
     ("marktlage", "/marktlage", "Marktlage", "compass"),  # 0.124: Finanzbedingungen → Liquidität → Konjunktur → Märkte
     ("journal", "/journal", "Buchungen", "book"),
-    ("accounts", "/accounts", "Konten", "list"),
+    ("accounts", "/accounts", "Konten", "wallet"),  # 0.124.8: eigenes Icon statt Liste
     ("plans", "/plans", "Sparpläne", "repeat"),
     ("performance", "/performance", "Performance", "chart"),
     ("tax", "/tax", "Steuern", "tax"),

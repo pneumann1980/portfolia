@@ -245,6 +245,9 @@ Ausprobieren ohne Internet: `DEMO_MODE=true` (deutlich gekennzeichnete synthetis
   untereinander (Fläche relativ zum Bereich, „Sonstige“ nach Anteil am Bereich, Tooltip mit Gewicht am Bereich und
   am Depot); die Wahl bleibt im Browser gespeichert. Farbwahl kurz „24h | Gesamt“ (0.124.7, seit 0.124.8 mit Uhr- bzw. Σ-Icon), damit beide
   Leisten auch auf dem Handy in eine Zeile passen.
+* **Icons (0.124.8):** Konten mit Brieftasche, Watchlist mit Stern (das Auge bleibt fürs Verbergen der Beträge);
+  Allokation Sunburst/Donut/Treemap und Kursgrafik Linie/Kerzen als Icon-Schalter, Positionen „Tabelle | Treemap“
+  (auf dem Handy nur Icons) und News „KI-Auswertung | Original“ mit Icon vor dem Text. Der Name steht als Tooltip und für Screenreader dabei.
 * **Positionsdetail:** Zeiträume 1T | 7T | 1M | 3M | 1J | MAX, Linie oder Kerzen, Kauf-/Verkaufsmarker,
   Einstandslinie, Kennzahlen (Bestand, Investiert, Ø Einstand, Gewinn/Verlust), Kursqualität und
   **Schnellkauf/-verkauf** ([−]/[+], auch in der Positionsliste).
