@@ -25,9 +25,9 @@
       {% for c in categories %}<option value="{{ c }}" {% if params.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </label>
-  <div class="seg" role="group" aria-label="Ansicht" style="align-self:flex-end">
-    <a href="?{{ 'account=' ~ urlq(params.account) ~ '&segment=' ~ urlq(params.segment) ~ '&category=' ~ urlq(params.category) }}&view=table" class="{{ 'active' if params.view != 'treemap' }}">Tabelle</a>
-    <a href="?{{ 'account=' ~ urlq(params.account) ~ '&segment=' ~ urlq(params.segment) ~ '&category=' ~ urlq(params.category) }}&view=treemap" class="{{ 'active' if params.view == 'treemap' }}">Treemap</a>
+  <div class="seg seg-icon-text seg-ic-sm" role="group" aria-label="Ansicht" style="align-self:flex-end">
+    <a href="?{{ 'account=' ~ urlq(params.account) ~ '&segment=' ~ urlq(params.segment) ~ '&category=' ~ urlq(params.category) }}&view=table" class="{{ 'active' if params.view != 'treemap' }}" aria-label="Tabelle" title="Tabelle"><svg aria-hidden="true"><use href="#i-table"/></svg><span class="t">Tabelle</span></a>
+    <a href="?{{ 'account=' ~ urlq(params.account) ~ '&segment=' ~ urlq(params.segment) ~ '&category=' ~ urlq(params.category) }}&view=treemap" class="{{ 'active' if params.view == 'treemap' }}" aria-label="Treemap" title="Treemap"><svg aria-hidden="true"><use href="#i-tm-joint"/></svg><span class="t">Treemap</span></a>
   </div>
   <span id="pos-spinner" class="htmx-indicator spinner" aria-hidden="true"></span>
 </form>

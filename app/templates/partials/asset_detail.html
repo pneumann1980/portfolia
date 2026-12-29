@@ -50,8 +50,8 @@
           {% for r in ['1T','7T','1M','3M','1J','MAX'] %}<button type="button" data-range="{{ r }}" aria-pressed="{{ 'true' if r == '1J' else 'false' }}">{{ 'Max' if r == 'MAX' else r }}</button>{% endfor %}
         </div>
         <div class="seg" role="group" aria-label="Darstellung" data-kind-group="price-{{ aid_q }}">
-          <button type="button" data-kind="line" aria-pressed="true">Linie</button>
-          <button type="button" data-kind="candle" aria-pressed="false">Kerzen</button>
+          <button type="button" class="seg-ic" data-kind="line" aria-pressed="true" aria-label="Linie" title="Linie"><svg aria-hidden="true"><use href="#i-line"/></svg></button>
+          <button type="button" class="seg-ic" data-kind="candle" aria-pressed="false" aria-label="Kerzen" title="Kerzen (Eröffnung, Hoch, Tief, Schluss)"><svg aria-hidden="true"><use href="#i-candles"/></svg></button>
         </div>
       </div>
     </div>

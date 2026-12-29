@@ -99,9 +99,27 @@ def test_treemap_split_threshold_per_segment_and_toggle(client):
     html = client.get("/").text
     assert "data-tm-split" in html and 'data-split="1"' in html and "data-tm-controls" in html
     # 0.124.7: kurze Farb-Beschriftung, damit beide Leisten mobil in eine Zeile passen
-    assert '>24h</button>' in html and '>Gesamt</button>' in html and "Farbe: 24h<" not in html
+    assert '#i-clock"/></svg>24h</button>' in html and '#i-sigma"/></svg>Gesamt</button>' in html
+    assert "Farbe: 24h<" not in html
+    # 0.124.8: Gemeinsam/Getrennt als Kachel-Icons, Name bleibt für Screenreader und Tooltip
+    assert '#i-tm-joint' in html and '#i-tm-split' in html and 'id="i-tm-split"' in html
+    assert 'aria-label="Gemeinsam"' in html and 'aria-label="Getrennt"' in html
     js = client.get("/static/js/charts.js").text
     assert '"color", "split"' in js and "tmBaseHeight" in js
+
+
+def test_icons_menu_and_toggles(client):
+    """0.124.8: eigene Menü-Icons (Konten, Watchlist) und Icon-Umschalter; Namen bleiben für Screenreader/Tooltip."""
+    html = client.get("/").text
+    for sym in ("wallet", "star", "sunburst", "donut", "line", "candles", "table", "sparkle", "doc", "stack"):
+        assert f'id="i-{sym}"' in html
+    assert 'href="/accounts"' in html and "#i-wallet" in html and "#i-star" in html
+    for name in ("Sunburst", "Donut", "Treemap"):
+        assert f'aria-label="{name}"' in html
+    pos = client.get("/positions").text
+    assert "#i-table" in pos and '<span class="t">Tabelle</span></a>' in pos and 'aria-label="Tabelle"' in pos
+    det = client.get("/asset/BTC").text
+    assert 'aria-label="Linie"' in det and 'aria-label="Kerzen"' in det and "#i-candles" in det
 
 
 def test_asset_detail_ranges_and_quick_buttons(client):
