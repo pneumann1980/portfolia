@@ -159,7 +159,7 @@
   function buildUrl(el) {
     var src = el.dataset.src;
     var u = new URL(src, location.origin);
-    ["range", "kind", "mode", "level", "expand", "color"].forEach(function (k) {
+    ["range", "kind", "mode", "level", "expand", "color", "split"].forEach(function (k) {
       if (el.dataset[k] !== undefined && el.dataset[k] !== "") u.searchParams.set(k, el.dataset[k]);
     });
     return u.pathname + u.search;
@@ -481,29 +481,32 @@
     var f = Math.min(1, Math.abs(v) / (scale || 4));
     return mix(t.mid, v >= 0 ? t.pos : t.neg, 0.25 + 0.75 * f);
   }
+  // „Getrennt“ (0.124.6): je Segment eine eigene Treemap untereinander, jede so hoch wie die gemeinsame.
+  var TM_GAP = 16;
+  function tmBaseHeight() { return window.matchMedia && window.matchMedia("(max-width: 699px)").matches ? 360 : 420; }
   function treemap(el, d) {
     var t = tok();
+    var split = !!d.split && d.data && d.data.length > 1;
+    if (el.id === "alloc-chart") {  // Höhe vor dem Zeichnen setzen (ResizeObserver passt die Instanz an)
+      var h = split ? d.data.length * tmBaseHeight() + (d.data.length - 1) * TM_GAP : 0;
+      el.style.height = split ? h + "px" : "";
+    }
     if (!d.data || !d.data.length) return empty(el, "Keine Positionen.");
     var inst = getInstance(el);
+    inst.resize();
     var label = d.metric === "total" ? "G/V gesamt" : "Heute";
-    var data = d.data.map(function (g) {
+    var groups = d.data.map(function (g) {
       return { name: g.name, children: g.children.map(function (c) {
-        return { name: c.name, value: c.value, _c: c, itemStyle: { color: divColor(t, c.change_pct, d.scale) } };
+        return { name: c.name, value: c.value, _c: c, _seg: g.name, itemStyle: { color: divColor(t, c.change_pct, d.scale) } };
       }) };
     });
-    inst.setOption({
-      tooltip: Object.assign(tooltipBase(t), {
-        formatter: function (p) {
-          var c = p.data && p.data._c;
-          if (!c) return "<b>" + esc(p.name) + "</b>" + row(null, "Wert", eur(p.value));
-          var html = "<b>" + esc(c.full_name) + "</b>" + row(null, "Wert", eur(c.value)) + row(null, "Gewicht", share(c.weight)) +
-            row(null, label, c.change_pct === null ? "–" : pct(c.change_pct) + " (" + eur(c.change_eur) + ")");
-          if (c.members) html += "<div style='max-width:240px;white-space:normal'>" + esc(c.members.join(", ")) + "</div>";
-          return html;
-        },
-      }),
-      series: [{
-        type: "treemap", roam: false, nodeClick: false, breadcrumb: { show: false }, top: 4, left: 4, right: 4, bottom: 4,
+    function weightRows(p, c) {
+      if (!d.split) return row(null, "Gewicht", share(c.weight));
+      return row(null, "Gewicht", share(c.seg_weight) + " von " + esc(p.data._seg) + " · " + share(c.weight) + " vom Depot");
+    }
+    function series(data, box) {
+      return Object.assign({
+        type: "treemap", roam: false, nodeClick: false, breadcrumb: { show: false },
         visibleMin: 80, childrenVisibleMin: 40,
         itemStyle: { borderColor: t.surface, borderWidth: 2, gapWidth: 2 },
         upperLabel: { show: true, height: 20, color: t.ink, fontWeight: 600, fontSize: 11 },
@@ -512,7 +515,29 @@
         levels: [{ itemStyle: { borderColor: t.surface, borderWidth: 0, gapWidth: 4 }, upperLabel: { show: false } },
                  { itemStyle: { borderColor: t.grid, borderWidth: 2, gapWidth: 2 }, upperLabel: { show: true, color: t.ink2, backgroundColor: "transparent" } }, {}],
         data: data,
-      }],
+      }, box);
+    }
+    var list;
+    if (split) {
+      var per = tmBaseHeight();
+      list = groups.map(function (g, i) {
+        return series([g], { left: 4, right: 4, top: i * (per + TM_GAP) + 4, height: per - 8 });
+      });
+    } else {
+      list = [series(groups, { top: 4, left: 4, right: 4, bottom: 4 })];
+    }
+    inst.setOption({
+      tooltip: Object.assign(tooltipBase(t), {
+        formatter: function (p) {
+          var c = p.data && p.data._c;
+          if (!c) return "<b>" + esc(p.name) + "</b>" + row(null, "Wert", eur(p.value));
+          var html = "<b>" + esc(c.full_name) + "</b>" + row(null, "Wert", eur(c.value)) + weightRows(p, c) +
+            row(null, label, c.change_pct === null ? "–" : pct(c.change_pct) + " (" + eur(c.change_eur) + ")");
+          if (c.members) html += "<div style='max-width:240px;white-space:normal'>" + esc(c.members.join(", ")) + "</div>";
+          return html;
+        },
+      }),
+      series: list,
     }, true);
     inst.off("click");
     inst.on("click", function (p) {

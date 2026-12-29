@@ -56,12 +56,12 @@ def allocation(request: Request, mode: str = "sunburst", level: str = "position"
 
 @router.get("/treemap")
 def treemap_api(request: Request, account: str = "", color: str = "day", expand: str = "",
-                group: int = 1) -> JSONResponse:
+                group: int = 1, split: int = 0) -> JSONResponse:
     ctx = get_ctx(request)
     val = ctx.valuation(account or None)
     thr = float(ctx.settings.get("allocation.other_threshold_pct", 1.0)) if group else 0.0
     exp = {e for e in expand.split(",") if e}
-    return JSONResponse(treemap(val, color, thr, exp) if val else {"data": []})
+    return JSONResponse(treemap(val, color, thr, exp, bool(split)) if val else {"data": []})
 
 
 @router.get("/history")

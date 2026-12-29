@@ -377,6 +377,7 @@ tfoot td { font-weight: var(--fw-semi); border-bottom: 0; }
 .chart.tall { height: 420px; }
 .chart.short { height: 220px; }
 .chart.xs { height: 160px; }
+.tm-controls { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-8); }
 .chart.loading { opacity: 0.55; transition: opacity .2s; }
 @media (max-width: 699px) { .chart { height: 290px; } .chart.tall { height: 360px; } }
 .chart-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-2); font-size: var(--fs-md); text-align: center; padding: var(--sp-16); }

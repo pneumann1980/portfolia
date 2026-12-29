@@ -314,6 +314,13 @@
       pressIn(group, btn);
       store("portfolia.tmcolor", btn.dataset.color);
       window.PortfoliaCharts.reload(target);
+    } else if (group.hasAttribute("data-tm-split")) {
+      target = document.getElementById("alloc-chart");
+      target.dataset.split = btn.dataset.split;
+      target.dataset.expand = "";
+      pressIn(group, btn);
+      store("portfolia.tmsplit", btn.dataset.split ? "1" : "0");
+      window.PortfoliaCharts.reload(target);
     } else if (group.hasAttribute("data-movers-toggle")) {
       setMovers(btn.dataset.unit);
       store("portfolia.movers", btn.dataset.unit);
@@ -336,8 +343,9 @@
     target.dataset.src = tm ? "/api/treemap" : "/api/allocation";
     var lv = document.querySelector("[data-alloc-level]");
     if (lv) lv.style.display = mode === "donut" ? "" : "none";
-    var tc = document.querySelector("[data-tm-color]");
+    var tc = document.querySelector("[data-tm-controls]");
     if (tc) tc.style.display = tm ? "" : "none";
+    if (!tm) target.style.height = "";  // getrennte Treemap setzt eine eigene Höhe
   }
   // Top-Bewegungen: Prozent | Euro (Auswahl bleibt im Browser gespeichert)
   function setMovers(unit) {
@@ -363,6 +371,12 @@
         alloc.dataset.color = color;
         document.querySelectorAll("[data-tm-color] button").forEach(function (b) {
           b.setAttribute("aria-pressed", b.dataset.color === color ? "true" : "false");
+        });
+      }
+      if (stored("portfolia.tmsplit") === "1") {
+        alloc.dataset.split = "1";
+        document.querySelectorAll("[data-tm-split] button").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.split ? "true" : "false");
         });
       }
     }
