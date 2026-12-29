@@ -241,7 +241,7 @@ Ausprobieren ohne Internet: `DEMO_MODE=true` (deutlich gekennzeichnete synthetis
   sichtbar; die Wahl bleibt im Browser gespeichert.
 * **Allokation als Treemap** (neben Ring/Liste): Fläche = Positionswert, Farbe = Tages- oder Gesamtperformance;
   Positionen unter der Schwelle (*Einstellungen*, Standard 1 %) je Segment als „Sonstige (n)“, per Klick aufklappbar.
-  Umschalter **Gemeinsam | Getrennt** (0.124.6): „Getrennt“ zeigt Aktien und Krypto je in einer eigenen Treemap
+  Umschalter **Gemeinsam | Getrennt** (0.124.6, seit 0.124.8 als Kachel-Icons): „Getrennt“ zeigt Aktien und Krypto je in einer eigenen Treemap
   untereinander (Fläche relativ zum Bereich, „Sonstige“ nach Anteil am Bereich, Tooltip mit Gewicht am Bereich und
   am Depot); die Wahl bleibt im Browser gespeichert. Farbwahl kurz „24h | Gesamt“ (0.124.7), damit beide
   Leisten auch auf dem Handy in eine Zeile passen.
