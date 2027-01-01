@@ -126,6 +126,27 @@
   {% for tid, tlabel in tabs %}<a class="{{ 'active' if tid == tab }}" href="/tax?year={{ year }}&tab={{ tid }}" {{ 'aria-current=page' if tid == tab }}>{{ tlabel }}{% if tid == 'docs' and reports %} <span class="badge">{{ reports|length }}</span>{% endif %}</a>{% endfor %}
 </nav>
 {% if tab == 'overview' %}
+{% if fsa %}
+<section class="card mb-16" id="fsa">
+  <div class="card-head"><h2>Freistellungsauftrag {{ fsa.year }}</h2><span class="hint">Depots mit inländischem Steuerabzug · Sparer-Pauschbetrag {{ fsa.pb_total|eur(0) }}{{ ' (Zusammenveranlagung)' if fsa.joint }}</span></div>
+  <div class="grid-2">
+    <div>
+      {{ meters([fsa.meter]) }}
+      <p class="small">Verbraucht <b>{{ fsa.used|eur }}</b> · übrig <b>{{ fsa.left|eur }}</b>{% if fsa.rest_foreign < fsa.pb_total %} · für Erträge ohne Steuerabzug (Erklärung) bleiben {{ fsa.rest_foreign|eur }}{% endif %}</p>
+      {% if fsa.exceeded %}<div class="alert warn"><span class="icon">!</span><div>Der Freistellungsauftrag ist ausgeschöpft – weitere Erträge in diesen Depots werden voraussichtlich mit Abgeltungsteuer belegt ({{ (fsa.domestic_base - fsa.fsa)|eur }} über dem Auftrag).</div></div>{% endif %}
+      {% if fsa.fsa_over %}<div class="alert warn"><span class="icon">!</span><div>Der eingetragene Betrag liegt über dem Sparer-Pauschbetrag ({{ fsa.pb_total|eur(0) }}) – gerechnet wird mit dem Pauschbetrag. Banken nehmen höchstens diesen Betrag an.</div></div>{% endif %}
+      {% if not fsa.joint %}<p class="hint">Zusammenveranlagung ist in den <a href="/tax?tab=settings#options">Optionen</a> nicht gesetzt – dann gilt der Einzel-Pauschbetrag.</p>{% endif %}
+    </div>
+    <form method="post" action="/tax/fsa" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field"><span>Erteilter Freistellungsauftrag (€, alle Banken zusammen)</span>
+        <input type="text" inputmode="decimal" name="amount" value="{{ fsa.fsa|num(2) if fsa.fsa_set else '' }}" placeholder="{{ fsa.pb_total|num(0) }} (voller Pauschbetrag)" aria-label="Freistellungsauftrag in Euro"></label>
+      <div class="row gap-6"><button class="btn sm" type="submit">Speichern</button><span class="hint">leer = voller Pauschbetrag</span></div>
+      <p class="hint">Stand laut Portfolia aus euren Buchungen im laufenden Jahr – die Bank kann abweichen (Verlusttöpfe, Buchungstermine, andere Banken). Keine Steuerberatung.</p>
+    </form>
+  </div>
+</section>
+{% endif %}
 {% if ov and ov.has_holding_period %}
 {{ issues_box(ov.issues, "Hinweise zu Haltefristen") }}
 <section class="kpis" aria-label="Haltefristen Kryptowerte">

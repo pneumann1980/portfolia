@@ -2099,6 +2099,20 @@ Speichern aus der Oberfläche erhalten).
   § 22 Nr. 3 EStG, Kapitalerträge nach Töpfen.
 * Steuerjahr: Zusammenfassung, Frei-/Pauschbeträge, vereinfachte Schätzung, **Übertragungshilfe** für die
   Formulare, alle Aufstellungen, Hinweise, Methodik.
+* **Freistellungsauftrag** (0.126.0, Übersicht): ein Betrag für alle Depots mit inländischem Steuerabzug
+  (leer = voller Sparer-Pauschbetrag, bei Zusammenveranlagung 2.000 €). Angezeigt werden verbraucht und übrig im
+  laufenden Jahr laut Portfolia (Erträge und Veräußerungsgewinne dieser Depots, Teilfreistellung berücksichtigt)
+  sowie eine Warnung, wenn der Auftrag ausgeschöpft ist oder über dem Pauschbetrag liegt. Verlusttöpfe der Bank aus
+  Vorjahren und Erträge bei anderen Banken kennt Portfolia nicht – die Bank kann abweichen.
+* **Verkaufsvorschau** (0.126.0, Positionsdetail bei Kryptowerten und Wertpapieren): Menge, optional Kurs und
+  Konto eingeben → verbrauchte Lots nach FIFO wie im Regelwerk (je Wallet/Depot oder global), Gewinn,
+  steuerpflichtiger und steuerfreier Teil, geschätzte Steuer. Kryptowerte: Haltefrist je Lot, Jahressaldo mit
+  Freigrenze (Sprung beim Überschreiten wird angezeigt) und Verlustvortrag, Steuer nur mit Grenzsteuersatz (wird als
+  Option „Schätzung“ des laufenden Jahres gespeichert; ohne Soli/Kirchensteuer). Wertpapiere: Vorabpauschalen und
+  Teilfreistellung, Abgeltungsteuer + Soli + Kirchensteuer laut Optionen als Unterschied des laufenden Jahres mit und
+  ohne Verkauf (gleiche Formel wie die Jahresschätzung); Inland gegen den Freistellungsauftrag, Ausland gegen den
+  Rest des Pauschbetrags. Nicht enthalten: Verkaufskosten, Stückzinsen, Verlusttöpfe der Bank. Es wird nichts
+  gebucht.
 
 ### PDF-Berichte „per Knopfdruck“
 

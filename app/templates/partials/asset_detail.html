@@ -166,6 +166,21 @@
     {% if a.is_crypto %}<p class="hint">Haltefristen nach Regelwerk „{{ tax_pack or 'Deutschland' }}“ (<a href="/tax">Steuern &amp; Haltefristen</a>) – nur informativ, keine Steuerberatung.</p>{% endif %}
   </section>
 
+  {% if sale_preview %}
+  <section class="card" id="verkaufsvorschau">
+    <div class="card-head"><h2>Verkaufsvorschau</h2><span class="hint">Was ein Verkauf steuerlich auslösen würde – es wird nichts gebucht</span></div>
+    <form class="scenario-controls" hx-post="/tax/preview" hx-target="next .sale-preview" hx-swap="innerHTML">
+      <input type="hidden" name="asset_id" value="{{ a.asset_id }}">
+      <label class="field"><span>Menge</span><input type="text" inputmode="decimal" name="qty" placeholder="alles ({{ pos.qty|qty if pos else '' }})" aria-label="Verkaufsmenge, leer = alles"></label>
+      <label class="field"><span>Kurs je Stück (€)</span><input type="text" inputmode="decimal" name="price" placeholder="{{ pi.price_eur|num(2) if pi and pi.valued else 'Kurs' }}" aria-label="Verkaufskurs in Euro, leer = aktueller Kurs"></label>
+      {% if balances|length > 1 %}<label class="field"><span>Konto</span><select name="account" aria-label="Konto, aus dem verkauft wird">{% for acc, q in balances.items() %}<option value="{{ acc }}">{{ acc }} ({{ q|qty }})</option>{% endfor %}</select></label>{% endif %}
+      {% if a.is_crypto %}<label class="field"><span>Grenzsteuersatz (%)</span><input type="text" inputmode="decimal" name="rate" value="{{ (marginal_rate|string).replace('.', ',') if marginal_rate not in (none, '') else '' }}" placeholder="z. B. 35" aria-label="Persönlicher Grenzsteuersatz in Prozent, optional"></label>{% endif %}
+      <button class="btn sm" type="submit">Berechnen</button>
+    </form>
+    <div class="sale-preview" aria-live="polite"></div>
+  </section>
+  {% endif %}
+
   <section class="card">
     <div class="card-head"><h2>News &amp; Videos</h2><a class="btn sm ghost" href="/news?asset={{ aid_q }}">Alle</a></div>
     {% include "partials/news_list_compact.html" %}

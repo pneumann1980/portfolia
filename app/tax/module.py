@@ -86,6 +86,14 @@ def make_router() -> APIRouter:
             raw = store.read(preview) or b""
             prev_check = RS.validate(raw, schema=store.schema, bundled=store.bundled, today_year=today_local().year)
             prev_diff = store.diff(preview, ctx.config.tax_rules_dir, today_local().year)
+        fsa = None
+        if tab == "overview" and securities:
+            from app.tax.preview import capital_status
+
+            try:
+                fsa = capital_status(pack, svc.compute(today_local().year)[2], ctx.settings)
+            except Exception as e:  # Übersicht darf an der Vorschau-Kachel nicht scheitern
+                log.warning("Freistellungsauftrag nicht berechenbar: %s", e)
         zip_found = svc.all_zip()
         return render(
             request, "tax.html", status_code=status_code, active="tax", pack=pack, packs=registry.available(), ov=ov,
@@ -103,7 +111,7 @@ def make_router() -> APIRouter:
             ruleset_error=pack.params.ruleset_error, ruleset_years=pack.params.years(),
             preview=prev_info, preview_diff=prev_diff, preview_check=prev_check, fmt_val=RS.format_value,
             all_running=all_running(ctx), all_state=svc.all_state(), all_zip=zip_found[1] if zip_found else None,
-            all_years=svc.report_years(), MIN_YEAR=MIN_YEAR, MAX_YEAR=MAX_YEAR, **(extra or {}),
+            all_years=svc.report_years(), MIN_YEAR=MIN_YEAR, MAX_YEAR=MAX_YEAR, fsa=fsa, **(extra or {}),
         )
 
     @router.get("/tax", response_class=HTMLResponse)
@@ -150,6 +158,48 @@ def make_router() -> APIRouter:
         svc.save_options(pack, year, values)
         log.info("Steueroptionen gespeichert (%s, %s)", pack.id, year)
         return _back(request, f"/tax?year={year}&tab=settings&saved=options#options")
+
+    @router.post("/tax/fsa")
+    async def save_fsa(request: Request) -> Response:
+        """Freistellungsauftrag (ein Betrag für die Depots mit Steuerabzug); leer = voller Pauschbetrag."""
+        ctx = get_ctx(request)
+        f = await request.form()
+        n = parse_number(f.get("amount"))
+        ctx.settings.set("tax.freistellungsauftrag",
+                         format(n.normalize(), "f") if n is not None and 0 <= n < Decimal("1e7") else None)
+        return _back(request, "/tax?tab=overview&saved=fsa#fsa")
+
+    @router.post("/tax/preview", response_class=HTMLResponse)
+    async def sale_preview(request: Request) -> Response:
+        """Verkaufsvorschau im Positionsdetail (HTMX-Teilansicht) – rechnet, bucht nichts."""
+        from app.tax.preview import sale_preview as run
+
+        ctx = get_ctx(request)
+        _setup_filters(request)
+        f = await request.form()
+        aid = str(f.get("asset_id") or "")
+        qty = parse_number(f.get("qty"))
+        price = parse_number(f.get("price"))
+        raw_rate = str(f.get("rate") or "").strip()
+        rate = parse_number(raw_rate)
+        valid_rate = rate is not None and 0 <= rate <= 60
+        if not valid_rate:
+            rate = None
+        # Grenzsteuersatz = Option „Schätzung“ des laufenden Jahres: leer = entfernen, ungültig = unverändert lassen
+        if "rate" in f and (valid_rate or raw_rate == ""):
+            svc = tax_service(ctx)
+            pack = svc.pack()
+            if any(sp.key == "marginal_rate" for sp in pack.option_specs()):
+                svc.save_options(pack, today_local().year,
+                                 {"marginal_rate": format(rate.normalize(), "f") if rate is not None else None})
+        acc = str(f.get("account") or "") or None
+        try:
+            pv = await run_in_threadpool(run, ctx, aid, qty if qty is not None and qty > 0 else Decimal(0),
+                                         price if price is not None and price > 0 else None, acc, rate)
+        except Exception as e:  # Vorschau ist optional – Fehler anzeigen statt Seite abbrechen
+            log.warning("Verkaufsvorschau fehlgeschlagen (%s): %s", aid, e)
+            pv = {"error": "Vorschau nicht berechenbar – Details im Protokoll."}
+        return render(request, "partials/sale_preview.html", pv=pv)
 
     @router.post("/tax/mapping")
     async def save_mapping(request: Request) -> Response:

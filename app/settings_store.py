@@ -122,6 +122,7 @@ DEFAULTS: dict[str, Any] = {
     "tax.asset_types": {},  # {asset_id: share|etf_equity|etf_mixed|etf_other|fund_realestate|bond|other}
     "tax.options": {},  # je Regelwerk/Jahr, siehe tax.service
     "tax.profile": {"name": "", "tax_id": "", "tax_number": ""},
+    "tax.freistellungsauftrag": None,  # 0.126: Freistellungsauftrag (€) für Depots mit Steuerabzug; leer = Pauschbetrag
     "taxdata.auto_scan": True,  # Steuerdaten-Ordner alle 15 Minuten prüfen (zusätzlich beim Start und auf Knopfdruck)
     # Dokumentimport (M25)
     "documents.keep_originals": True,  # Originalbelege lokal unter /data/documents aufbewahren
