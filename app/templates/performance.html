@@ -35,9 +35,9 @@
     <div class="sub">{% if sel.irr_ambiguous %}nicht eindeutig bestimmbar: mehrere bzw. numerisch nicht sicher trennbare Lösungen (Vorzeichenwechsel der Zahlungen) – maßgeblich ist die TTWROR{% elif sel.days < 365 %}annualisiert, Zeitraum &lt; 1 Jahr{% else %}geldgewichtet{% endif %}</div></div>
   <div class="kpi"><div class="label">Absoluter G/V</div><div class="value"><span class="delta {{ sel.gain|tone }}">{{ sel.gain|eur_kpi(true) }}</span></div>
     <div class="sub">inkl. Erträge, nach Gebühren{% if sel.valuation_gaps %} · <span title="Positionen ohne gültigen Kurs (0 €) gehen nicht als Verlust in Rendite und G/V ein; ein echter Verlust wird über „als Verlust ausbuchen“ erfasst.">ohne Bewertungslücken ⓘ</span>{% endif %}</div></div>
-  <div class="kpi"><div class="label">Wert Beginn → Ende</div><div class="value" style="font-size:1rem">{{ sel.start_value|eur_compact }} → {{ sel.end_value|eur_compact }}</div>
+  <div class="kpi"><div class="label">Wert Beginn → Ende</div><div class="value compact">{{ sel.start_value|eur_compact }} → {{ sel.end_value|eur_compact }}</div>
     <div class="sub">{{ sel.start_date|date_de }} – {{ sel.end_date|date_de }}</div></div>
-  <div class="kpi"><div class="label">Ein-/Auszahlungen</div><div class="value" style="font-size:1rem">{{ sel.inflows|eur_compact }} / {{ sel.outflows|eur_compact }}</div>
+  <div class="kpi"><div class="label">Ein-/Auszahlungen</div><div class="value compact">{{ sel.inflows|eur_compact }} / {{ sel.outflows|eur_compact }}</div>
     <div class="sub">netto {{ sel.net_flows|eur(0, true) }}</div></div>
   <div class="kpi"><div class="label">Max. Drawdown</div><div class="value"><span class="delta down">{{ sel.max_drawdown|pct if sel.max_drawdown is not none else '–' }}</span></div>
     <div class="sub">größter Rückgang vom Hoch</div></div>

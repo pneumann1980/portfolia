@@ -1445,3 +1445,4 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 .sc-rates { display: flex; gap: var(--sp-4); }
 .sc-rates input[type="number"] { width: 4.5rem !important; }
 @media (max-width: 699px) { .risk-table .bar-col { display: none; } .risk-table th, .risk-table td { padding-left: var(--sp-6); padding-right: var(--sp-6); } }
+.kpi .value.compact { font-size: var(--fs-base); }
