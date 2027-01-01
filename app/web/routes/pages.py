@@ -369,7 +369,8 @@ def _analysis(ctx: Any, hist: Any, s: Any, a: int, b: int, inc: bool, sel: dict[
     income_f = float(income) if income else None
     try:
         monthly = R.plan_monthly(plan_service(ctx).plans())
-    except Exception:  # Sparpläne optional – Szenario startet dann mit 0 €
+    except Exception as e:  # Sparpläne optional – Szenario startet dann mit 0 €
+        log.warning("Sparpläne für Cashflow/Szenario nicht lesbar: %s", e)
         monthly = 0.0
     return {"risk": rk, "cashflow": R.cashflow(hist, a, b, inc, income_f) if assets is None else None,
             "net_income": income_f, "plan_monthly": monthly}
