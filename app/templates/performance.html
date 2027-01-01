@@ -63,6 +63,7 @@
 </div>
 
 {# 0.125: Risiko · Cashflow · Szenario – Kennzahlen der Vergangenheit bzw. Rechenbeispiele, keine Empfehlung #}
+{% if risk %}
 <section class="card mt-16" id="risiko" aria-labelledby="risk-h">
   <div class="card-head"><h2 id="risk-h">Risiko</h2><span class="hint">{{ sel_label }} · Tagesrenditen (TTWROR)</span></div>
   {% if not risk.enough %}
@@ -107,6 +108,7 @@
     <p class="small"><b>Volatilität</b>: Standardabweichung der täglichen TTWROR-Renditen × √365 (die Historie hat Kalendertage, Wertpapiere haben am Wochenende 0 % – so bleiben Aktien und Krypto vergleichbar). <b>Sharpe</b> und <b>Sortino</b> verwenden die TTWROR p. a. und gibt es deshalb erst ab einem Jahr. <b>Risikofreier Zins</b>: €STR der EZB, vor Oktober 2019 der Einlagesatz; Wochenenden und Feiertage mit dem letzten Satz{% if risk.rf.last %}, letzter Wert {{ risk.rf.last|date_de }}{% endif %}. Abgerufen wird nur die Reihen-ID. Tage mit sehr kleinem Depotwert (unter 2 % des mittleren Werts, mindestens 100 €) bleiben außen vor – dort entstehen Scheinrenditen von ±50 % und mehr. Ebenso Buchungstage, an denen eine wesentliche Position (≥ 0,5 % des Depots) mehr als +50 % bzw. −35 % gegenüber ihrem Buchungswert bewertet wird (falscher Kurs oder Betrag in der Buchung); TTWROR und Drawdown oben enthalten diese Tage weiterhin. <b>Anteil am Risiko</b>: Zerlegung der Varianz der Tagesrenditen (Kovarianz des Tagesbeitrags einer Position – Vortagesgewicht × Rendite – mit der Depotrendite ÷ Varianz der Depotrendite). Alles Vergangenheitswerte, keine Prognose.</p>
   </details>
 </section>
+{% endif %}
 
 {% if cashflow is not none %}
 <section class="card mt-16" id="cashflow" aria-labelledby="cf-h">
