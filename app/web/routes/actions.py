@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.jobs import tasks
@@ -185,6 +185,21 @@ async def refresh_ai_models(request: Request) -> Response:
         return Response(status_code=303, headers={"Location": f"/settings/ki?{q}#ki-modellliste"})
 
     return await run_in_threadpool(work)
+
+
+@router.post("/performance/einkommen")
+async def save_income(request: Request) -> Response:
+    """0.125: Nettoeinkommen des Haushalts je Monat für die Sparquote (optional, bleibt lokal; leer = entfernen)."""
+    ctx = get_ctx(request)
+    f = await request.form()
+    raw = str(f.get("net_income") or "").strip().replace(".", "").replace(",", ".")
+    try:
+        v = round(float(raw), 2) if raw else None
+    except ValueError:
+        v = None
+    ctx.settings.set("cashflow.net_income_month", v if v and 0 < v < 10_000_000 else None)
+    back = str(f.get("back") or "/performance")
+    return RedirectResponse(back if back.startswith("/performance") else "/performance", status_code=303)
 
 
 @router.post("/settings/save")

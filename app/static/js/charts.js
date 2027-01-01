@@ -770,8 +770,93 @@
     });
   }
 
+  // 0.125: Cashflow je Monat/Jahr – Einzahlungen nach oben, Entnahmen nach unten (ein Stapel), Erträge daneben,
+  // Netto-Zufluss als Linie. Daten stehen im Dokument (data-inline).
+  function cashflow(el, d) {
+    var t = tok();
+    var rows = d.rows || [];
+    if (!rows.length) return empty(el, "Keine Zahlungen im Zeitraum.");
+    var inst = getInstance(el);
+    var lab = rows.map(function (r) { return d.unit === "year" ? r.key : r.key.slice(5) + "." + r.key.slice(2, 4); });
+    var names = ["Einzahlungen", "Entnahmen", "Erträge", "Netto"];
+    var cols = [t.s1, t.s2, t.s3, t.ink2];
+    inst.setOption({
+      animation: false, color: cols,
+      legend: { top: 0, left: 0, data: names, textStyle: { color: t.ink2, fontSize: 12, fontFamily: LEGEND_FONT }, itemWidth: 14, itemHeight: 8 },
+      grid: { left: 8, right: 16, top: 12 + 22 * legendLines(names, el.clientWidth - 10), bottom: 8, containLabel: true },
+      tooltip: Object.assign(tooltipBase(t), { trigger: "axis", axisPointer: { type: "shadow" }, formatter: function (ps) {
+        var r = rows[ps[0].dataIndex];
+        return "<b>" + lab[ps[0].dataIndex] + "</b>" + row(cols[0], "Einzahlungen", eur(r["in"], 0)) + row(cols[1], "Entnahmen", eur(-r.out, 0)) +
+          row(cols[2], "Erträge", eur(r.income, 0)) + row(cols[3], "Netto", eur(r.net, 0)) + (r.fees ? row(null, "Gebühren", eur(r.fees, 0)) : "") +
+          (r.quota !== null && r.quota !== undefined ? row(null, "Sparquote", pct(r.quota * 100, 1)) : "");
+      } }),
+      xAxis: Object.assign({ type: "category", data: lab }, axisCommon(t), { splitLine: { show: false } }),
+      yAxis: Object.assign({ type: "value" }, axisCommon(t), { axisLabel: { color: t.muted, fontSize: 11, formatter: function (v) { return eurCompact(v); } } }),
+      series: [
+        { name: "Einzahlungen", type: "bar", stack: "f", barMaxWidth: 22, data: rows.map(function (r) { return r["in"]; }), itemStyle: { color: cols[0], borderRadius: [4, 4, 0, 0] } },
+        { name: "Entnahmen", type: "bar", stack: "f", barMaxWidth: 22, data: rows.map(function (r) { return -r.out; }), itemStyle: { color: cols[1], borderRadius: [0, 0, 4, 4] } },
+        { name: "Erträge", type: "bar", barMaxWidth: 12, barGap: "15%", data: rows.map(function (r) { return r.income; }), itemStyle: { color: cols[2], borderRadius: [4, 4, 0, 0] } },
+        { name: "Netto", type: "line", data: rows.map(function (r) { return r.net; }), showSymbol: rows.length <= 24, symbolSize: 8,
+          lineStyle: { width: 2, color: cols[3] }, itemStyle: { color: cols[3] } },
+      ],
+    }, true);
+  }
+
+  // 0.125: Entwicklungsszenario – feste Renditen (drei Linien) oder Bandbreite 10–90 % mit Median (eigene Historie)
+  function scenario(el, d) {
+    var t = tok();
+    var note = el.parentNode && el.parentNode.querySelector("[data-sc-note]");
+    if (d.error) { if (note) note.textContent = ""; return empty(el, d.error); }
+    if (!d.months || !d.months.length || !d.paths) return empty(el, "Keine Daten.");
+    var inst = getInstance(el);
+    var lab = d.months.map(function (m) { return m.slice(5) + "." + m.slice(0, 4); });
+    var hist = d.mode === "hist";
+    var cols = hist ? [t.s2, t.s1, t.s2] : [t.s3, t.s1, t.s2];
+    var series = [];
+    if (hist) {
+      var lo = d.paths[0].values, mid = d.paths[1].values, hi = d.paths[2].values;
+      series.push({ name: "_lo", type: "line", stack: "band", data: lo, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, tooltip: { show: false } });
+      series.push({ name: "Bandbreite 10–90 %", type: "line", stack: "band", data: hi.map(function (v, i) { return v - lo[i]; }), showSymbol: false, silent: true,
+        lineStyle: { opacity: 0 }, itemStyle: { color: t.s1 }, areaStyle: { color: t.s1, opacity: 0.14 } });
+      series.push({ name: "Median", type: "line", data: mid, showSymbol: false, lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1 } });
+    } else {
+      d.paths.forEach(function (p, i) { series.push({ name: p.name, type: "line", data: p.values, showSymbol: false, lineStyle: { width: 2, color: cols[i] }, itemStyle: { color: cols[i] } }); });
+    }
+    series.push({ name: "Eingezahlt", type: "line", data: d.paid, showSymbol: false, lineStyle: { width: 1.5, type: "dashed", color: t.muted }, itemStyle: { color: t.muted } });
+    var legend = series.filter(function (s) { return s.name.charAt(0) !== "_"; }).map(function (s) { return s.name; });
+    inst.setOption({
+      animation: false,
+      legend: { top: 0, left: 0, data: legend, textStyle: { color: t.ink2, fontSize: 12, fontFamily: LEGEND_FONT }, icon: "path://M0,4 L14,4 L14,6 L0,6 Z", itemWidth: 14, itemHeight: 4 },
+      grid: { left: 8, right: 16, top: 12 + 22 * legendLines(legend, el.clientWidth - 10), bottom: 8, containLabel: true },
+      tooltip: Object.assign(tooltipBase(t), { trigger: "axis", formatter: function (ps) {
+        var i = ps[0].dataIndex, s = "<b>" + lab[i] + "</b>";
+        if (hist) {
+          s += row(t.s1, "günstig (90 %)", eur(d.paths[2].values[i], 0)) + row(t.s1, "Median", eur(d.paths[1].values[i], 0)) + row(t.s1, "ungünstig (10 %)", eur(d.paths[0].values[i], 0));
+        } else {
+          for (var k = d.paths.length - 1; k >= 0; k--) s += row(cols[k], d.paths[k].name, eur(d.paths[k].values[i], 0));
+        }
+        return s + row(t.muted, "Eingezahlt", eur(d.paid[i], 0));
+      } }),
+      xAxis: Object.assign({ type: "category", data: lab, boundaryGap: false }, axisCommon(t), { splitLine: { show: false } }),
+      yAxis: Object.assign({ type: "value" }, axisCommon(t), { axisLabel: { color: t.muted, fontSize: 11, formatter: function (v) { return eurCompact(v); } } }),
+      series: series,
+    }, true);
+    if (note) {
+      var n = d.paid.length - 1, txt;
+      if (hist) {
+        txt = "Nach " + Math.round(n / 12) + " Jahren: " + eur(d.paths[0].values[n], 0) + " bis " + eur(d.paths[2].values[n], 0) + " (Median " + eur(d.paths[1].values[n], 0) +
+          ") bei eingezahlten " + eur(d.paid[n], 0) + ". Grundlage seit " + fdate(d.since) + ": " + pct(d.mu, 1) + " p. a., Volatilität " + NF2.format(d.sigma).replace(/,00$/, "") + " %" +
+          (d.cleaned ? " (ohne " + d.cleaned + " auffällige Tage, siehe Risiko)." : ".");
+        if (d.warn) txt += " " + d.warn;
+      } else {
+        txt = "Nach " + Math.round(n / 12) + " Jahren: " + d.paths.map(function (p) { return p.name + " → " + eur(p.values[n], 0); }).join(" · ") + " (eingezahlt " + eur(d.paid[n], 0) + ").";
+      }
+      note.textContent = txt;
+    }
+  }
+
   var BUILDERS = { devwindows: devwindows, allocation: allocation, history: history, price: price, position: position, treemap: treemap,
-    perf: perf, drawdown: drawdown, annual: annual, waterfall: waterfall };
+    perf: perf, drawdown: drawdown, annual: annual, waterfall: waterfall, cashflow: cashflow, scenario: scenario };
 
   function initAll(root) {
     (root || document).querySelectorAll("[data-chart]").forEach(function (el) {
