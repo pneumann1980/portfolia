@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.main import build_app
 from app.tax.service import tax_service
+from app.util.timeutil import today_local
 
 SAMPLE = Path(__file__).resolve().parent.parent / "examples" / "beispiel-import.zip"
 
@@ -36,7 +37,13 @@ def test_tax_page_and_year_views(client):
     assert r.status_code == 200
     assert "Informativ – keine Steuerberatung" in r.text and "Freigaben der nächsten 12 Monate" in r.text
     assert 'class="tabs"' in r.text and "Belege &amp; Berichte" in r.text
+    # Standard: letztes abgeschlossenes Jahr mit Daten (hängt vom heutigen Datum ab)
+    svc = tax_service(client.app.state.ctx)
+    _, inp, _ = svc.overview()
+    past = [y for y in svc.data_years(inp) if y < today_local().year]
     r = client.get("/tax?tab=year")
+    assert f"Steuerjahr {max(past) if past else today_local().year}" in r.text
+    r = client.get("/tax?year=2025&tab=year")
     assert "Steuerjahr 2025" in r.text and "Übertragungshilfe" in r.text
     r = client.get("/tax?year=2024&tab=year")
     assert "Steuerjahr 2024" in r.text and "Freigrenze erreicht" in r.text  # § 22 Nr. 3: 328,10 € ≥ 256 €
