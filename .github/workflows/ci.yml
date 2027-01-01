@@ -52,7 +52,21 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Bekannte Schwachstellen (pip-audit)
         # fragt die Schwachstellen-Datenbank ab: eine neu veröffentlichte Meldung darf keinen Push blockieren, soll aber auffallen
-        run: pip-audit -r requirements.txt --no-deps --disable-pip
+        # Ausnahme GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow ImageMath: Absturz bei Ganzzahl-Division durch −1 mit
+        # präpariertem TIFF): betrifft alle Pillow-Versionen bis 13.0.0, ein Fix ist noch nicht veröffentlicht;
+        # Portfolia nutzt ImageMath nicht. Nur diese eine Meldung – jede andere Lücke lässt den Schritt weiter scheitern.
+        # Entfernen, sobald Pillow angehoben wird (tests/test_audit_exceptions.py erzwingt das, der nächste Schritt
+        # meldet neue Pillow-Versionen).
+        run: pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
+      - name: Ausnahme pip-audit noch nötig? (neue Pillow-Version → anheben und Ausnahme entfernen)
+        run: |
+          pinned=$(grep -i '^pillow==' requirements.txt | cut -d= -f3)
+          latest=$(pip index versions Pillow 2>/dev/null | head -n 1 | sed -E 's/.*\((.*)\).*/\1/')
+          echo "Pillow festgelegt: $pinned · neueste auf PyPI: ${latest:-unbekannt}"
+          if [ -n "$latest" ] && [ "$latest" != "$pinned" ]; then
+            echo "::error::Pillow $latest ist erschienen – Pillow anheben und die pip-audit-Ausnahme GHSA-rr9w-vmjp-9cg9 entfernen"
+            exit 1
+          fi
       - name: Typprüfung (mypy, schrittweise – meldet nur, blockiert nicht; grün heißt NICHT fehlerfrei)
         # Bestand bekannter Typfehler (Stand 0.92.0: 334 in 61 Dateien, vor allem über Importe erreichte Module) –
         # die letzte Zeile nennt die Gesamtzahl, damit Zu- oder Abnahme sichtbar bleibt
