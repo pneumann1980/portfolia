@@ -1,0 +1,45 @@
+{# Ergebnis der Verkaufsvorschau (POST /tax/preview). Erwartet: pv (app.tax.preview.sale_preview) #}
+{% if pv.error %}
+<div class="alert warn mt-8"><span class="icon">!</span><div>{{ pv.error }}</div></div>
+{% else %}
+<div class="mt-8">
+  <p class="small">Verkauf von <b>{{ pv.qty|qty }}</b> zu {{ pv.price|eur }} = Erlös <b>{{ pv.proceeds|eur }}</b>
+    · Reihenfolge FIFO {{ ('aus Konto „' ~ pv.account ~ '“') if pv.per_account else 'über alle Konten' }} laut Regelwerk „{{ pv.pack }}“
+    {% if pv.capped %}· <b>mehr als vorhanden – gerechnet mit dem Bestand</b>{% elif pv.qty < pv.held %}· {{ pv.held|qty }} verfügbar{% endif %}</p>
+  {% if pv.note %}<p class="hint">{{ pv.note }}</p>{% endif %}
+
+  {% if pv.kind == 'crypto' %}
+  <div class="kpis">
+    <div class="kpi"><div class="label">Gewinn steuerpflichtig</div><div class="value compact"><span class="delta {{ pv.taxable_gain|tone }}">{{ pv.taxable_gain|eur(2, true) }}</span></div><div class="sub">innerhalb der Haltefrist</div></div>
+    <div class="kpi"><div class="label">Gewinn steuerfrei</div><div class="value compact"><span class="delta {{ pv.free_gain|tone }}">{{ pv.free_gain|eur(2, true) }}</span></div><div class="sub">Haltefrist abgelaufen</div></div>
+    <div class="kpi"><div class="label">Zusätzlich zu versteuern {{ pv.year }}</div><div class="value compact">{{ pv.delta_taxable|eur }}</div><div class="sub">nach {{ 'Freibetrag' if pv.fg_mode == 'freibetrag' else 'Freigrenze' }} {{ pv.freigrenze|eur(0) }}{% if pv.lcf %} und Verlustvortrag{% endif %}</div></div>
+    <div class="kpi"><div class="label">Steuer (Schätzung)</div><div class="value compact">{% if pv.tax is not none %}{{ pv.tax|eur }}{% else %}–{% endif %}</div><div class="sub">{% if pv.rate is not none %}zum Grenzsteuersatz {{ pv.rate|num(1) }} %{% else %}Grenzsteuersatz eintragen{% endif %}</div></div>
+  </div>
+  <p class="hint">Saldo privater Veräußerungsgeschäfte {{ pv.year }}: bisher {{ pv.year_net_before|eur(2, true) }} → mit Verkauf {{ pv.year_net_after|eur(2, true) }}.
+    {% if pv.fg_mode != 'freibetrag' and pv.year_net_before < pv.freigrenze <= pv.year_net_after %}<b>Die Freigrenze wird überschritten – dann ist der gesamte Jahresgewinn steuerpflichtig, nicht nur der Teil darüber.</b>{% endif %}
+    {% if pv.next_free %}Der erste steuerpflichtige Teil wäre ab {{ pv.next_free|date_de }} steuerfrei.{% endif %}</p>
+  {% else %}
+  <div class="kpis">
+    <div class="kpi"><div class="label">Gewinn</div><div class="value compact"><span class="delta {{ pv.gain|tone }}">{{ pv.gain|eur(2, true) }}</span></div><div class="sub">{% if pv.vp %}nach Abzug Vorabpauschalen {{ pv.vp|eur }}{% else %}Erlös − Einstand{% endif %}</div></div>
+    <div class="kpi"><div class="label">steuerpflichtig</div><div class="value compact">{{ pv.taxable_gain|eur(2, true) }}</div><div class="sub">{% if pv.teilfreistellung %}Teilfreistellung {{ (pv.teilfreistellung * 100)|num(0) }} %{% else %}ohne Teilfreistellung{% endif %}</div></div>
+    <div class="kpi"><div class="label">{{ 'Freistellungsauftrag' if pv.tax_kind == 'domestic' else 'Pauschbetrag' }} übrig</div><div class="value compact">{{ pv.allowance_after|eur }}</div><div class="sub">vorher {{ pv.allowance_before|eur }}</div></div>
+    <div class="kpi"><div class="label">Steuer (Schätzung)</div><div class="value compact">{{ pv.tax|eur }}</div><div class="sub">Abgeltungsteuer + Soli{% if pv.church %} + Kirchensteuer {{ pv.church|num(0) }} %{% endif %}</div></div>
+  </div>
+  <p class="hint">{% if pv.tax_kind == 'domestic' %}Depot mit inländischem Steuerabzug: die Bank behält die Steuer beim Verkauf ein. Gerechnet mit dem Stand {{ pv.year }} laut Portfolia – Verlusttöpfe der Bank aus Vorjahren oder anderen Depots sind nicht enthalten, die Bank kann abweichen.{% else %}Depot ohne inländischen Steuerabzug: der Gewinn gehört in die Anlage KAP, die Steuer wird mit dem Bescheid fällig (Verlustvorträge laut Steuer-Optionen berücksichtigt).{% endif %}
+    {% if pv.share_carry_after %}Aktienverluste bleiben übrig: {{ pv.share_carry_after|eur }}.{% endif %}</p>
+  {% endif %}
+
+  <details class="box mt-8"><summary>Verbrauchte Lots ({{ pv.rows|length }})</summary>
+    <div class="table-wrap"><table class="compact">
+      <thead><tr><th>Anschaffung</th><th>Konto</th><th class="num">Menge</th><th class="num">Einstand</th><th class="num">Erlös</th>{% if pv.kind == 'security' and pv.vp %}<th class="num">Vorabpauschalen</th>{% endif %}<th class="num">Gewinn</th>{% if pv.kind == 'crypto' %}<th>Haltefrist</th>{% endif %}</tr></thead>
+      <tbody>{% for r in pv.rows %}<tr>
+        <td class="nowrap">{{ r.acq|date_de }}</td><td>{{ r.account }}</td><td class="num">{{ r.qty|qty }}</td><td class="num">{{ r.cost|eur }}</td><td class="num">{{ r.proceeds|eur }}</td>
+        {% if pv.kind == 'security' and pv.vp %}<td class="num">{{ r.vp|eur }}</td>{% endif %}
+        <td class="num"><span class="delta {{ r.gain|tone }}">{{ r.gain|eur(2, true) }}</span></td>
+        {% if pv.kind == 'crypto' %}<td class="nowrap">{% if not r.taxable %}<span class="badge good">✓ steuerfrei</span>{% elif r.free_from %}bis {{ r.free_from|date_de }}{% else %}<span class="badge warn">unbekannt</span>{% endif %}</td>{% endif %}
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  <p class="hint">Schätzung ohne Verkaufskosten und Stückzinsen – keine Steuerberatung.</p>
+</div>
+{% endif %}

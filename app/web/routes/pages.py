@@ -180,6 +180,18 @@ def tax_lots(ctx: Any, a: Any) -> tuple[list[Any], Any, str | None]:
         return (led.lots_for(a.asset_id) if led else [], lambda asset, acq: None, None)
 
 
+def _marginal_rate(ctx: Any) -> Any:
+    """Grenzsteuersatz aus den Steuer-Optionen des laufenden Jahres (Vorbelegung der Verkaufsvorschau)."""
+    try:
+        from app.tax.service import tax_service
+
+        svc = tax_service(ctx)
+        return svc.options(svc.pack(), today_local().year).get("marginal_rate")
+    except Exception as e:  # Steuermodul optional
+        log.debug("Grenzsteuersatz nicht verfügbar: %s", e)
+        return None
+
+
 def asset_context(ctx: Any, asset_id: str) -> dict[str, Any]:
     pf = ctx.portfolio()
     led = ctx.ledger()
@@ -237,6 +249,9 @@ def asset_context(ctx: Any, asset_id: str) -> dict[str, Any]:
         "colors": asset_colors(asset_id, a.segment), "account_scope": ctx.settings.get("ledger.scope", "global"),
         "tax_pack": pack_name, "quality": hist.quality.get(asset_id) if hist is not None else None,
         "sec": _sec_brief(ctx, a),
+        # 0.126: Verkaufsvorschau (Steuer) – nur für Kryptowerte und Wertpapiere mit offenen Lots
+        "sale_preview": bool(lot_list) and (a.is_crypto or a.is_security),
+        "marginal_rate": _marginal_rate(ctx) if a.is_crypto else None,
     }
 
 
