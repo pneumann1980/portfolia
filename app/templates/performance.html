@@ -35,9 +35,9 @@
     <div class="sub">{% if sel.irr_ambiguous %}nicht eindeutig bestimmbar: mehrere bzw. numerisch nicht sicher trennbare Lösungen (Vorzeichenwechsel der Zahlungen) – maßgeblich ist die TTWROR{% elif sel.days < 365 %}annualisiert, Zeitraum &lt; 1 Jahr{% else %}geldgewichtet{% endif %}</div></div>
   <div class="kpi"><div class="label">Absoluter G/V</div><div class="value"><span class="delta {{ sel.gain|tone }}">{{ sel.gain|eur_kpi(true) }}</span></div>
     <div class="sub">inkl. Erträge, nach Gebühren{% if sel.valuation_gaps %} · <span title="Positionen ohne gültigen Kurs (0 €) gehen nicht als Verlust in Rendite und G/V ein; ein echter Verlust wird über „als Verlust ausbuchen“ erfasst.">ohne Bewertungslücken ⓘ</span>{% endif %}</div></div>
-  <div class="kpi"><div class="label">Wert Beginn → Ende</div><div class="value" style="font-size:1rem">{{ sel.start_value|eur_compact }} → {{ sel.end_value|eur_compact }}</div>
+  <div class="kpi"><div class="label">Wert Beginn → Ende</div><div class="value compact">{{ sel.start_value|eur_compact }} → {{ sel.end_value|eur_compact }}</div>
     <div class="sub">{{ sel.start_date|date_de }} – {{ sel.end_date|date_de }}</div></div>
-  <div class="kpi"><div class="label">Ein-/Auszahlungen</div><div class="value" style="font-size:1rem">{{ sel.inflows|eur_compact }} / {{ sel.outflows|eur_compact }}</div>
+  <div class="kpi"><div class="label">Ein-/Auszahlungen</div><div class="value compact">{{ sel.inflows|eur_compact }} / {{ sel.outflows|eur_compact }}</div>
     <div class="sub">netto {{ sel.net_flows|eur(0, true) }}</div></div>
   <div class="kpi"><div class="label">Max. Drawdown</div><div class="value"><span class="delta down">{{ sel.max_drawdown|pct if sel.max_drawdown is not none else '–' }}</span></div>
     <div class="sub">größter Rückgang vom Hoch</div></div>
@@ -61,6 +61,105 @@
     <div class="chart tall" data-chart="waterfall" data-src="/api/performance/contrib?period={{ period }}&start={{ start }}&end={{ end }}" role="img" aria-label="Wasserfalldiagramm der Beiträge je Position"></div>
   </section>
 </div>
+
+{# 0.125: Risiko · Cashflow · Szenario – Kennzahlen der Vergangenheit bzw. Rechenbeispiele, keine Empfehlung #}
+{% if risk %}
+<section class="card mt-16" id="risiko" aria-labelledby="risk-h">
+  <div class="card-head"><h2 id="risk-h">Risiko</h2><span class="hint">{{ sel_label }} · Tagesrenditen (TTWROR)</span></div>
+  {% if not risk.enough %}
+  <p class="muted">Für Schwankungskennzahlen sind mindestens 30 Tage mit Depotwert nötig (im Zeitraum: {{ risk.days }}).</p>
+  {% else %}
+  <div class="kpis six risk-kpis">
+    <div class="kpi"><div class="label">Volatilität p. a. <span title="Standardabweichung der Tagesrenditen × √365 (Kalendertage; Wochenenden ohne Handel zählen mit 0 %).">ⓘ</span></div>
+      <div class="value">{{ risk.vol|pct(1, false) }}</div><div class="sub">Abwärts: {{ risk.downside|pct(1, false) }}</div></div>
+    <div class="kpi"><div class="label">Sharpe <span title="(TTWROR p. a. − risikofreier Zins p. a.) ÷ Volatilität. Über 1 gilt als gut, unter 0: Rendite unter dem risikofreien Zins.">ⓘ</span></div>
+      <div class="value">{{ risk.sharpe|num(2) if risk.sharpe is not none else '–' }}</div><div class="sub">{% if risk.sharpe is none %}erst ab 1 Jahr{% else %}Rendite je Schwankung{% endif %}</div></div>
+    <div class="kpi"><div class="label">Sortino <span title="Wie Sharpe, aber nur die Schwankung nach unten (Tage unter dem risikofreien Tageszins).">ⓘ</span></div>
+      <div class="value">{{ risk.sortino|num(2) if risk.sortino is not none else '–' }}</div><div class="sub">{% if risk.sortino is none %}erst ab 1 Jahr{% else %}nur Abwärtsschwankung{% endif %}</div></div>
+    <div class="kpi"><div class="label">Risikofreier Zins</div>
+      <div class="value">{{ risk.rf_pa|pct(2, false) }}</div><div class="sub">{% if risk.rf.available %}Ø €STR im Zeitraum{% else %}€STR noch nicht geladen – 0 % angesetzt{% endif %}</div></div>
+    <div class="kpi"><div class="label">Schlechtester Tag</div>
+      <div class="value"><span class="delta down">{{ risk.worst.ret|pct(2) }}</span></div><div class="sub">{{ risk.worst.date|date_de }}</div></div>
+    <div class="kpi"><div class="label">Bester Tag</div>
+      <div class="value"><span class="delta up">{{ risk.best.ret|pct(2) }}</span></div><div class="sub">{{ risk.best.date|date_de }} · {{ risk.neg_share|pct(0, false) }} der Tage im Minus</div></div>
+  </div>
+  {% if risk['items'] %}
+  <h3 class="mt-16">Anteil am Risiko je Position</h3>
+  <p class="hint">Wie stark eine Position die Schwankung des Depots trägt. Liegt der Anteil deutlich über dem Gewicht (gelb markiert), schwankt sie stärker oder läuft gleichgerichtet mit dem Rest; ein negativer Anteil dämpft die Schwankung.</p>
+  <div class="table-wrap">
+  <table class="risk-table">
+    <thead><tr><th>Position</th><th class="num">Ø Gewicht</th><th class="num" title="Volatilität p. a.">Vola p. a.</th><th class="num">Anteil am Risiko</th><th class="bar-col" aria-hidden="true"></th></tr></thead>
+    <tbody>
+    {% for it in risk['items'] %}
+      <tr><td>{% if it.id != 'other' %}<a href="/asset/{{ urlq(it.id) }}">{{ it.name }}</a>{% else %}{{ it.name }}{% endif %}</td>
+        <td class="num">{{ it.weight|pct(1, false) }}</td>
+        <td class="num">{{ it.vol|pct(1, false) if it.vol is not none else '–' }}</td>
+        <td class="num">{{ it.share|pct(1, false) }}</td>
+        <td class="bar-col" aria-hidden="true"><div class="meter{{ ' warn' if it.share > it.weight * 1.5 and it.share > 0.05 }}"><div style="width: {{ [[it.share * 100, 0]|max, 100]|min|round(1) }}%"></div></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint mt-6">{% if risk.residual is not none and risk.residual|abs >= 0.005 %}Rest {{ risk.residual|pct(1, false) }}: Umschichtungen am selben Tag, Gebühren, Rundung. {% endif %}{% if risk.jumps %}{{ risk.skipped_jumps }} Tag{{ 'e' if risk.skipped_jumps != 1 }} mit Bewertungssprung am Buchungstag nicht berücksichtigt (Buchungswert und Tagesbewertung passen nicht zusammen – <a href="/journal">Buchung prüfen</a>):
+    {% for j in risk.jumps[:5] %}{{ j.date|date_de }} {{ j.name }} {{ j.ret|pct(0) }}{{ ', ' if not loop.last }}{% endfor %}{% if risk.jumps|length > 5 %} …{% else %}.{% endif %} {% endif %}{% if risk.skipped_small %}{{ risk.skipped_small }} Tag{{ 'e' if risk.skipped_small != 1 }} mit sehr kleinem Depotwert (unter 2 % des mittleren Werts, z. B. Aufbauphase) nicht berücksichtigt. {% endif %}{% if risk.div_ratio %}Streuung: Das Depot schwankt {{ (1 - risk.div_ratio)|pct(0, false) }} weniger als seine Positionen im gewichteten Mittel.{% endif %}</p>
+  {% endif %}
+  {% endif %}
+  <details class="box mt-12"><summary>Methodik Risiko</summary>
+    <p class="small"><b>Volatilität</b>: Standardabweichung der täglichen TTWROR-Renditen × √365 (die Historie hat Kalendertage, Wertpapiere haben am Wochenende 0 % – so bleiben Aktien und Krypto vergleichbar). <b>Sharpe</b> und <b>Sortino</b> verwenden die TTWROR p. a. und gibt es deshalb erst ab einem Jahr. <b>Risikofreier Zins</b>: €STR der EZB, vor Oktober 2019 der Einlagesatz; Wochenenden und Feiertage mit dem letzten Satz{% if risk.rf.last %}, letzter Wert {{ risk.rf.last|date_de }}{% endif %}. Abgerufen wird nur die Reihen-ID. Tage mit sehr kleinem Depotwert (unter 2 % des mittleren Werts, mindestens 100 €) bleiben außen vor – dort entstehen Scheinrenditen von ±50 % und mehr. Ebenso Buchungstage, an denen eine wesentliche Position (≥ 0,5 % des Depots) mehr als +50 % bzw. −35 % gegenüber ihrem Buchungswert bewertet wird (falscher Kurs oder Betrag in der Buchung); TTWROR und Drawdown oben enthalten diese Tage weiterhin. <b>Anteil am Risiko</b>: Zerlegung der Varianz der Tagesrenditen (Kovarianz des Tagesbeitrags einer Position – Vortagesgewicht × Rendite – mit der Depotrendite ÷ Varianz der Depotrendite). Alles Vergangenheitswerte, keine Prognose.</p>
+  </details>
+</section>
+{% endif %}
+
+{% if cashflow is not none %}
+<section class="card mt-16" id="cashflow" aria-labelledby="cf-h">
+  <div class="card-head"><h2 id="cf-h">Cashflow</h2><span class="hint">{{ sel_label }} · je {{ 'Jahr' if cashflow.unit == 'year' else 'Monat' }} · Gesamtdepot</span></div>
+  {% if not cashflow.rows %}<p class="muted">Keine Zahlungen im Zeitraum.</p>{% else %}
+  <div class="kpis six">
+    <div class="kpi"><div class="label">Einzahlungen</div><div class="value">{{ cashflow['in']|eur_kpi }}</div><div class="sub">inkl. Einlieferungen</div></div>
+    <div class="kpi"><div class="label">Entnahmen</div><div class="value">{{ cashflow.out|eur_kpi }}</div><div class="sub">inkl. Auslieferungen</div></div>
+    <div class="kpi"><div class="label">Netto-Zufluss</div><div class="value"><span class="delta {{ cashflow.net|tone }}">{{ cashflow.net|eur_kpi(true) }}</span></div><div class="sub">Ø {{ cashflow.avg_net|eur(0, true) }} je Monat</div></div>
+    <div class="kpi"><div class="label">Erträge</div><div class="value">{{ cashflow.income|eur_kpi }}</div><div class="sub">Dividenden, Zinsen, Staking</div></div>
+    <div class="kpi"><div class="label">Gebühren</div><div class="value">{{ cashflow.fees|eur_kpi }}</div><div class="sub">alle Kosten</div></div>
+    <div class="kpi"><div class="label">Sparquote <span title="Netto-Zufluss ÷ Nettoeinkommen des Haushalts. Das Einkommen bleibt lokal in Portfolia.">ⓘ</span></div>
+      <div class="value">{{ cashflow.quota|pct(1, false) if cashflow.quota is not none else '–' }}</div>
+      <div class="sub">{% if plan_monthly %}Sparpläne {{ plan_monthly|eur(0) }}/Monat{% if net_income %} = {{ (plan_monthly / net_income)|pct(1, false) }}{% endif %}{% else %}keine aktiven Sparpläne{% endif %}</div></div>
+  </div>
+  <script type="application/json" id="cf-data">{{ {'rows': cashflow.rows, 'unit': cashflow.unit}|tojson }}</script>
+  <div class="chart mt-12" data-chart="cashflow" data-inline="cf-data" role="img" aria-label="Ein- und Auszahlungen, Erträge und Netto-Zufluss je {{ 'Jahr' if cashflow.unit == 'year' else 'Monat' }}"></div>
+  <details class="box mt-12"><summary>Tabelle</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>{{ 'Jahr' if cashflow.unit == 'year' else 'Monat' }}</th><th class="num">Einzahlungen</th><th class="num">Entnahmen</th><th class="num">Netto</th><th class="num">Erträge</th><th class="num">Gebühren</th>{% if net_income %}<th class="num">Sparquote</th>{% endif %}</tr></thead>
+      <tbody>{% for r in cashflow.rows|reverse %}<tr><td>{{ r.key if cashflow.unit == 'year' else r.key[5:] ~ '.' ~ r.key[:4] }}</td><td class="num">{{ r['in']|eur(0) }}</td><td class="num">{{ r.out|eur(0) }}</td>
+        <td class="num"><span class="delta {{ r.net|tone }}">{{ r.net|eur(0, true) }}</span></td><td class="num">{{ r.income|eur(0) }}</td><td class="num">{{ r.fees|eur(0) }}</td>{% if net_income %}<td class="num">{{ r.quota|pct(1, false) }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+  <form class="inline-form mt-12" method="post" action="/performance/einkommen">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}#cashflow">
+    <label class="field">Nettoeinkommen Haushalt je Monat (optional, für die Sparquote)
+      <input type="text" inputmode="decimal" name="net_income" value="{{ net_income|num(0) if net_income else '' }}" placeholder="z. B. 4.500" autocomplete="off"></label>
+    <button class="btn sm" type="submit">Speichern</button>
+    <span class="hint">Bleibt lokal in Portfolia und wird nirgends übertragen; leer speichern entfernt den Wert.</span>
+  </form>
+</section>
+{% endif %}
+
+<section class="card mt-16" id="szenario" aria-labelledby="sc-h">
+  <div class="card-head"><h2 id="sc-h">Entwicklungsszenario</h2><span class="hint">Gesamtdepot · Rechenbeispiel, keine Prognose</span></div>
+  <form class="scenario-controls" data-scenario>
+    <div class="seg" role="group" aria-label="Rechenart">
+      <button type="button" data-sc-mode="fixed" aria-pressed="true" title="Drei feste Renditen p. a.">Feste Renditen</button>
+      <button type="button" data-sc-mode="hist" aria-pressed="false" title="Rendite und Schwankung seit Depotbeginn fortgeschrieben (Bandbreite 10–90 %)">Eigene Historie</button>
+    </div>
+    <label class="field">Jahre<select name="years">{% for y in (5, 10, 15, 20, 25, 30) %}<option value="{{ y }}" {% if y == 10 %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+    <label class="field">Sparrate €/Monat<input type="number" name="monthly" min="0" step="25" value="{{ plan_monthly|round(0)|int }}"></label>
+    <label class="field" data-sc-fixed>Renditen % p. a.
+      <span class="sc-rates"><input type="number" name="r1" value="3" step="0.5" min="-20" max="30" aria-label="Rendite 1"><input type="number" name="r2" value="6" step="0.5" min="-20" max="30" aria-label="Rendite 2"><input type="number" name="r3" value="9" step="0.5" min="-20" max="30" aria-label="Rendite 3"></span></label>
+  </form>
+  <div class="chart tall mt-12" data-chart="scenario" data-src="/api/performance/scenario?mode=fixed&years=10&monthly={{ plan_monthly|round(0)|int }}&r1=3&r2=6&r3=9" role="img" aria-label="Hochrechnung des Depotwerts"></div>
+  <p class="hint mt-6" data-sc-note></p>
+  <p class="hint">Nominal, vor Steuern, Kosten und Inflation; Sparrate jeweils am Monatsende. „Eigene Historie“ schreibt die bisherige Rendite p. a. und Volatilität seit Depotbeginn fort – ohne die auffälligen Tage aus „Risiko“, 2.000 simulierte Verläufe, 10/50/90-%-Quantil. Vergangene Renditen sind kein verlässlicher Hinweis auf künftige.</p>
+</section>
 
 <section class="card mt-16">
   <div class="card-head"><h2>Zeiträume</h2></div>

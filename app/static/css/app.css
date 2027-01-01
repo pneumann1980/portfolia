@@ -1435,3 +1435,14 @@ details.disc-sec > section.card > .card-head h2, details.disc-sec .disc-status >
 @media (min-width: 900px) {
   .ml-grid { grid-template-columns: 1fr 1fr; }
 }
+/* 0.125: Risiko, Cashflow, Szenario (Performance) */
+.risk-table .bar-col { width: 28%; min-width: 80px; }
+.risk-table .meter { min-width: 60px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-8) var(--sp-12); }
+.inline-form .field input { max-width: 12rem; }
+.scenario-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-8) var(--sp-12); }
+.scenario-controls .field input[type="number"] { width: 7rem; }
+.sc-rates { display: flex; gap: var(--sp-4); }
+.sc-rates input[type="number"] { width: 4.5rem !important; }
+@media (max-width: 699px) { .risk-table .bar-col { display: none; } .risk-table th, .risk-table td { padding-left: var(--sp-6); padding-right: var(--sp-6); } }
+.kpi .value.compact { font-size: var(--fs-base); }

@@ -368,7 +368,8 @@ def test_generate_all_builds_reports_and_zip(client):
     ctx = client.app.state.ctx
     svc = tax_service(ctx)
     years = svc.report_years()
-    assert years == [2023, 2024, 2025, 2026]
+    # Jahre mit Daten plus laufendes Jahr (offene Bestände) – hängt vom heutigen Datum ab
+    assert years == sorted({2023, 2024, 2025, 2026, today_local().year})
     out = svc.generate_all()
     assert out["years"] == years and out["failed"] == [] and out["zip"].endswith(".zip")
     assert sorted({r["year"] for r in svc.reports(100)}) == years

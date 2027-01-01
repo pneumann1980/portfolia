@@ -81,11 +81,15 @@ def test_outgoing_requests_contain_no_portfolio_data(config, monkeypatch):
         ml.stablecoins()
         ml.cboe_today()
         ml.yahoo(full=True)
+        from app.analytics.riskfree import fetch as riskfree_fetch  # 0.125: €STR – nur Reihen-ID und Startdatum
+
+        riskfree_fetch(ctx, force=True)
         pf = ctx.portfolio()
         led = ctx.ledger()
     assert captured, "keine externen Anfragen abgefangen"
     assert yahoo_args, "keine Yahoo-Aufrufe abgefangen"
     assert any("fred.stlouisfed.org" in r for r in captured) and any("alternative.me" in r for r in captured)
+    assert any("data-api.ecb.europa.eu" in r for r in captured)
     assert any("BTC-USD" in a for a in yahoo_args)  # Marktlage-Symbole laufen über dieselbe abgefangene Yahoo-Schicht
     forbidden = set()
     for acc in pf.all_accounts():

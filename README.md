@@ -1783,6 +1783,26 @@ Gesamtexport nimmt geprüfte Befunde mit.
   Schranke; ab 0.21.1, vorher Raster). Gibt es mehrere oder lassen sie sich numerisch nicht sicher trennen (z. B.
   doppelte Nullstelle), zeigt Portfolia keinen IRR-Wert, sondern „nicht eindeutig bestimmbar“ (TTWROR bleibt
   maßgeblich).
+* **Risiko, Cashflow, Szenario** (0.125.0, Karten unter den Diagrammen; Kennzahlen der Vergangenheit bzw.
+  Rechenbeispiele – keine Prognose, keine Empfehlung):
+  * **Risiko** im gewählten Zeitraum und für die gewählte Betrachtung: Volatilität p. a. (Standardabweichung der
+    Tagesrenditen × √365, die Historie hat Kalendertage), Abwärtsschwankung, **Sharpe** und **Sortino** (ab einem
+    Jahr, mit der TTWROR p. a.), schlechtester und bester Tag, **Anteil am Risiko je Position** (Zerlegung der
+    Varianz: Vortagesgewicht × Rendite der Position gegen die Depotrendite) samt Streuungseffekt. Risikofreier Zins:
+    **€STR der EZB** (vor Oktober 2019 der Einlagesatz), täglich 09:20 Uhr und nach dem Start abgerufen – nur die
+    Reihen-ID geht an die EZB. Ohne geladene Daten (Demo) rechnet die Karte mit 0 % und sagt das.
+    Außen vor bleiben Tage mit sehr kleinem Depotwert (unter 2 % des mittleren Werts, mind. 100 €) und Buchungstage,
+    an denen eine wesentliche Position mehr als +50 % bzw. −35 % gegenüber ihrem Buchungswert bewertet wird
+    (falscher Kurs oder Betrag in der Buchung) – die Karte nennt diese Tage; TTWROR und Drawdown enthalten sie.
+  * **Cashflow** (nur Gesamtdepot): Einzahlungen, Entnahmen, Netto-Zufluss, Erträge und Gebühren je Monat
+    (über 36 Monate je Jahr), Summe der aktiven Sparpläne je Monat. Mit einem optional hinterlegten
+    **Nettoeinkommen des Haushalts** (Feld in der Karte, bleibt lokal) zeigt sie die **Sparquote** (Netto-Zufluss ÷
+    Einkommen) und den Anteil der Sparpläne.
+  * **Entwicklungsszenario** (Gesamtdepot, heutiger Wert plus Sparrate am Monatsende, 5–30 Jahre): drei **feste
+    Renditen** (Vorgabe 3/6/9 % p. a.) oder **eigene Historie** – Rendite p. a. und Volatilität seit Depotbeginn
+    (ohne die auffälligen Tage aus „Risiko“), 2.000 simulierte Verläufe mit festem Startwert, Bandbreite 10–90 % und
+    Median. Nominal, vor Steuern, Kosten und Inflation; bei sehr hoher bisheriger Rendite oder Schwankung warnt die
+    Karte, dass sich das kaum fortschreiben lässt.
 
 ---
 

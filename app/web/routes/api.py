@@ -301,6 +301,48 @@ def perf_contrib(request: Request, period: str = "1J", start: str = "", end: str
                          "total": _r(total.get("gain")), "sum_assets": _r(sum(x["gain"] for x in items))})
 
 
+@router.get("/performance/scenario")
+def perf_scenario(request: Request, mode: str = "fixed", years: int = Query(10, ge=1, le=40),
+                  monthly: float = Query(0.0, ge=0, le=1_000_000), r1: float = Query(3.0, ge=-20, le=30),
+                  r2: float = Query(6.0, ge=-20, le=30), r3: float = Query(9.0, ge=-20, le=30)) -> JSONResponse:
+    """0.125: Entwicklungsszenario des Gesamtdepots – feste Renditen oder Bandbreite aus der eigenen Historie
+    (TTWROR p. a. und Volatilität seit Beginn, mindestens ein Jahr). Nominal, vor Steuern und Kosten."""
+    from app.analytics import risk as R
+    from app.util.timeutil import today_local
+
+    ctx = get_ctx(request)
+    hist = ctx.history_with_live()
+    if hist is None or not hist.n:
+        return JSONResponse({"months": []})
+    start = float(hist.value[-1])
+    labels = R.month_labels(today_local(), years)
+    base = {"months": labels, "start": _r(start), "monthly": _r(monthly), "mode": mode}
+    if mode == "hist":
+        s = P.total_series(hist)
+        a, b, inc = P.bounds(hist, "MAX")
+        m = P.metrics(hist, s, a, b, inc)
+        rk = R.risk(hist, s, a, b, inc, m.get("ttwror_pa"), np.zeros(hist.n), None, {}, {})
+        # Rendite und Schwankung aus denselben bereinigten Tagen (ohne Bewertungssprünge am Buchungstag und Tage
+        # mit winzigem Depotwert) – sonst schriebe ein einzelner Buchungsfehler die Hochrechnung fort
+        mu, sigma = rk.get("ret_pa_clean"), rk.get("vol")
+        if mu is None or sigma is None:
+            return JSONResponse({**base, "error": "Für die eigene Historie ist mindestens ein Jahr Verlauf nötig."})
+        res = R.scenario_hist(start, monthly, years, float(mu), float(sigma))
+        warn = None
+        if mu > 0.12 or sigma > 0.35:
+            warn = ("Die bisherige Rendite bzw. Schwankung ist sehr hoch (z. B. durch einzelne starke Jahre oder "
+                    "Krypto) und lässt sich kaum fortschreiben – die Bandbreite ist eher ein Gedankenspiel als eine "
+                    "Erwartung.")
+        return JSONResponse({**base, "paths": [{"name": p["name"], "values": [_r(x) for x in p["values"]]}
+                                               for p in res["paths"]],
+                             "paid": [_r(x) for x in res["paid"]], "mu": _r(mu * 100, 2),
+                             "sigma": _r(sigma * 100, 2), "since": hist.start.isoformat(), "warn": warn,
+                             "cleaned": int(rk.get("skipped_jumps") or 0) + int(rk.get("skipped_small") or 0)})
+    res = R.scenario_fixed(start, monthly, years, [r1 / 100.0, r2 / 100.0, r3 / 100.0])
+    return JSONResponse({**base, "paths": [{"name": p["name"], "values": [_r(x) for x in p["values"]]}
+                                           for p in res["paths"]], "paid": [_r(x) for x in res["paid"]]})
+
+
 @router.get("/status")
 def status(request: Request) -> JSONResponse:
     ctx = get_ctx(request)

@@ -795,3 +795,28 @@
     input.addEventListener("blur", function () { setTimeout(close, 150); });
   });
 })();
+
+// 0.125: Entwicklungsszenario – Rechenart, Jahre, Sparrate und Renditen ändern die Abfrage des Diagramms
+(function () {
+  "use strict";
+  var form = document.querySelector("[data-scenario]");
+  if (!form) return;
+  var chart = form.parentNode.querySelector('[data-chart="scenario"]');
+  var mode = "fixed", timer = null;
+  function apply() {
+    var p = new URLSearchParams({ mode: mode, years: form.years.value, monthly: String(Math.max(0, parseFloat(form.monthly.value) || 0)),
+      r1: form.r1.value || "3", r2: form.r2.value || "6", r3: form.r3.value || "9" });
+    form.querySelector("[data-sc-fixed]").hidden = mode !== "fixed";
+    chart.dataset.src = "/api/performance/scenario?" + p.toString();
+    if (window.PortfoliaCharts) window.PortfoliaCharts.reload(chart, true);
+  }
+  form.addEventListener("submit", function (e) { e.preventDefault(); apply(); });
+  form.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-sc-mode]");
+    if (!b) return;
+    mode = b.getAttribute("data-sc-mode");
+    form.querySelectorAll("[data-sc-mode]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    apply();
+  });
+  form.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(apply, 350); });
+})();

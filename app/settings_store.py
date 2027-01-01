@@ -30,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
         {"id": "msci_world", "name": "MSCI World (iShares Core, EUNL)", "series": "yahoo:EUNL.DE"},
         {"id": "btc", "name": "Bitcoin (EUR)", "series": "yahoo:BTC-EUR"},
     ],
+    "cashflow.net_income_month": None,  # 0.125: Nettoeinkommen des Haushalts je Monat (Sparquote, optional)
     # Kurse
     "prices.stale_crypto_minutes": 60,  # Krypto: Alter des letzten erfolgreichen Abrufs
     "prices.stale_crypto_market_hours": 24,  # Krypto: letzte Kursänderung laut Quelle (wenig Handel)

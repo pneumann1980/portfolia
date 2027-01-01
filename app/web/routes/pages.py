@@ -346,12 +346,44 @@ def performance(request: Request, period: str = "1J", scope: str = "total", star
     # nur heute gehaltene Positionen ohne gültigen Kurs (wie Übersicht); verkaufte stehen unter Datenqualität
     unvalued = [p.asset_id for p in (val.unvalued if val else []) if assets is None or p.asset_id in assets]
     pf = ctx.portfolio()
-    return render(request, "performance.html", active="performance", rows=rows, sel=sel, sel_label=sel_label,
+    ana = _analysis(ctx, hist, s, a, b, inc, sel, assets, pf)
+    return render(request, "performance.html", active="performance", rows=rows, sel=sel, sel_label=sel_label, **ana,
                   period=period.upper(), scope=scope, scopes=scope_options(ctx), start=start, end=end,
                   estimated=[(pf.asset(k).name, v) for k, v in est.items()],
                   unvalued=[pf.asset(x).name for x in unvalued],
                   benchmarks=ctx.settings.get("performance.benchmarks") or [], periods=P.PERIODS,
                   period_labels=P.PERIOD_LABELS, hist_start=hist.start, hist_end=hist.dates[-1])
+
+
+def _analysis(ctx: Any, hist: Any, s: Any, a: int, b: int, inc: bool, sel: dict[str, Any], assets: list[str] | None,
+              pf: Any) -> dict[str, Any]:
+    """0.125: Risiko (Zeitraum und Betrachtung der Seite), Cashflow (nur Gesamtdepot) und Vorgaben fürs Szenario."""
+    from app.analytics import risk as R
+    from app.analytics import riskfree as RF
+    from app.plans.service import plan_service
+
+    rk: dict[str, Any] | None = None
+    try:  # Zusatzkarten dürfen die Performance-Seite nicht abbrechen
+        rates, rf_info = RF.daily_rates(ctx.db, hist.start, hist.n)
+        names = {x: pf.asset(x).name for x in hist.asset_ids} if pf is not None else {}
+        rk = R.risk(hist, s, a, b, inc, sel.get("ttwror_pa"), rates, assets, names, rf_info)
+    except Exception as e:
+        log.warning("Risikokennzahlen nicht berechenbar: %s", e, exc_info=True)
+    income = ctx.settings.get("cashflow.net_income_month")
+    income_f = float(income) if income else None
+    cf = None
+    if assets is None:
+        try:
+            cf = R.cashflow(hist, a, b, inc, income_f)
+        except Exception as e:
+            log.warning("Cashflow nicht berechenbar: %s", e, exc_info=True)
+    try:
+        monthly = R.plan_monthly(plan_service(ctx).plans())
+    except Exception as e:  # Sparpläne optional – Szenario startet dann mit 0 €
+        log.warning("Sparpläne für Cashflow/Szenario nicht lesbar: %s", e)
+        monthly = 0.0
+    return {"risk": rk, "cashflow": cf,
+            "net_income": income_f, "plan_monthly": monthly}
 
 
 # -- Datenqualität ------------------------------------------------------------------------------------
