@@ -180,10 +180,13 @@ def make_router() -> APIRouter:
         aid = str(f.get("asset_id") or "")
         qty = parse_number(f.get("qty"))
         price = parse_number(f.get("price"))
-        rate = parse_number(f.get("rate"))
-        if rate is not None and not (0 <= rate <= 60):
+        raw_rate = str(f.get("rate") or "").strip()
+        rate = parse_number(raw_rate)
+        valid_rate = rate is not None and 0 <= rate <= 60
+        if not valid_rate:
             rate = None
-        if "rate" in f:  # Grenzsteuersatz = Option „Schätzung“ des laufenden Jahres (leer = entfernen)
+        # Grenzsteuersatz = Option „Schätzung“ des laufenden Jahres: leer = entfernen, ungültig = unverändert lassen
+        if "rate" in f and (valid_rate or raw_rate == ""):
             svc = tax_service(ctx)
             pack = svc.pack()
             if any(sp.key == "marginal_rate" for sp in pack.option_specs()):

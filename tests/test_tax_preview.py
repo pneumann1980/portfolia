@@ -139,6 +139,10 @@ def test_pages_forms_and_csrf(client):
     svc = tax_service(ctx)
     assert svc.options(svc.pack(), today_local().year)["marginal_rate"] == "42"  # Option „Schätzung“ gemerkt
     assert 'value="42"' in client.get("/asset/ETH").text
+    client.post("/tax/preview", data={"asset_id": "ETH", "rate": "70"})  # ungültig: gespeicherter Satz bleibt
+    assert svc.options(svc.pack(), today_local().year)["marginal_rate"] == "42"
+    client.post("/tax/preview", data={"asset_id": "ETH", "rate": ""})  # leer: entfernt
+    assert svc.options(svc.pack(), today_local().year)["marginal_rate"] is None
     r = client.post("/tax/preview", data={"asset_id": "WKN:716460", "qty": "10", "price": "500"})
     assert r.status_code == 200 and "Abgeltungsteuer + Soli" in r.text
     r = client.post("/tax/preview", data={"asset_id": "gibt-es-nicht"})
