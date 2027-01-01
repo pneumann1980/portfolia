@@ -377,17 +377,27 @@ def _analysis(ctx: Any, hist: Any, s: Any, a: int, b: int, inc: bool, sel: dict[
     from app.analytics import riskfree as RF
     from app.plans.service import plan_service
 
-    rates, rf_info = RF.daily_rates(ctx.db, hist.start, hist.n)
-    names = {x: pf.asset(x).name for x in hist.asset_ids} if pf is not None else {}
-    rk = R.risk(hist, s, a, b, inc, sel.get("ttwror_pa"), rates, assets, names, rf_info)
+    rk: dict[str, Any] | None = None
+    try:  # Zusatzkarten dürfen die Performance-Seite nicht abbrechen
+        rates, rf_info = RF.daily_rates(ctx.db, hist.start, hist.n)
+        names = {x: pf.asset(x).name for x in hist.asset_ids} if pf is not None else {}
+        rk = R.risk(hist, s, a, b, inc, sel.get("ttwror_pa"), rates, assets, names, rf_info)
+    except Exception as e:
+        log.warning("Risikokennzahlen nicht berechenbar: %s", e, exc_info=True)
     income = ctx.settings.get("cashflow.net_income_month")
     income_f = float(income) if income else None
+    cf = None
+    if assets is None:
+        try:
+            cf = R.cashflow(hist, a, b, inc, income_f)
+        except Exception as e:
+            log.warning("Cashflow nicht berechenbar: %s", e, exc_info=True)
     try:
         monthly = R.plan_monthly(plan_service(ctx).plans())
     except Exception as e:  # Sparpläne optional – Szenario startet dann mit 0 €
         log.warning("Sparpläne für Cashflow/Szenario nicht lesbar: %s", e)
         monthly = 0.0
-    return {"risk": rk, "cashflow": R.cashflow(hist, a, b, inc, income_f) if assets is None else None,
+    return {"risk": rk, "cashflow": cf,
             "net_income": income_f, "plan_monthly": monthly}
 
 

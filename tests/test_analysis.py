@@ -204,13 +204,18 @@ def client(config):
         yield c
 
 
-def test_performance_page_cards_income_and_scenario_api(client):
+def test_performance_page_cards_income_and_scenario_api(client, monkeypatch):
     html = client.get("/performance?period=1J").text
     for part in ('id="risiko"', "Volatilität p. a.", "Anteil am Risiko je Position", 'id="cashflow"', "Netto-Zufluss",
                  'data-chart="cashflow"', 'id="szenario"', 'data-chart="scenario"', "€STR noch nicht geladen"):
         assert part in html, part
     assert "keine Prognose" in html
     # Cashflow nur fürs Gesamtdepot
+    # Zusatzkarten scheitern nie an der ganzen Seite
+    monkeypatch.setattr(R, "risk", lambda *a, **k: 1 / 0)
+    broken = client.get("/performance?period=1J")
+    assert broken.status_code == 200 and 'id="risiko"' not in broken.text and 'id="cashflow"' in broken.text
+    monkeypatch.undo()
     seg = client.get("/performance?scope=segment:Krypto&period=1J").text
     assert 'id="risiko"' in seg and 'id="cashflow"' not in seg
     # Einkommen: speichern → Sparquote; leer → entfernt
@@ -219,6 +224,9 @@ def test_performance_page_cards_income_and_scenario_api(client):
     assert r.status_code == 303 and r.headers["location"] == "/performance?period=1J#cashflow"
     assert client.app.state.ctx.settings.get("cashflow.net_income_month") == 4500.0
     assert "<th class=\"num\">Sparquote</th>" in client.get("/performance?period=1J").text
+    for raw, val in (("3.250,50", 3250.5), ("3250.50", 3250.5), ("3250,5", 3250.5)):  # DE und Punkt-Dezimal
+        client.post("/performance/einkommen", data={"net_income": raw, "csrf_token": client.token})
+        assert client.app.state.ctx.settings.get("cashflow.net_income_month") == val
     client.post("/performance/einkommen", data={"net_income": "", "back": "https://example.org",
                                                 "csrf_token": client.token}, follow_redirects=False)
     assert client.app.state.ctx.settings.get("cashflow.net_income_month") is None
